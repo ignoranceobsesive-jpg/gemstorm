@@ -1,272 +1,329 @@
 'use client';
 
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useGameStore } from '@/game/store';
 
-// Rain drop for the menu background
-interface RainDrop {
+// ---- Bubble particle ----
+interface Bubble {
   x: number;
   y: number;
-  speed: number;
-  length: number;
-  opacity: number;
-}
-
-// Whisper particle
-interface Whisper {
-  x: number;
-  y: number;
-  text: string;
-  opacity: number;
+  r: number;
   speed: number;
   drift: number;
-  life: number;
-  maxLife: number;
+  opacity: number;
 }
 
-const WHISPER_TEXTS = [
-  'don\'t move', 'it breathes', 'the note knows', 'VESKARANOX',
-  'follow the rules', 'they come in rain', 'apartment 9',
-  'the writer walks', 'your name is written', 'stay inside',
-  'the building listens', 'kill the light', 'freeze',
-  'three names', 'one truth', 'can you hear it?',
-  'the rain never stops', 'something watches', 'don\'t look',
-];
+// ---- Plankton particle ----
+interface Plankton {
+  x: number;
+  y: number;
+  size: number;
+  glow: number;
+  speed: number;
+  angle: number;
+}
 
 export default function MainMenu() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const setScreen = useGameStore(s => s.setScreen);
-  const rainRef = useRef<RainDrop[]>([]);
-  const whispersRef = useRef<Whisper[]>([]);
-  const lightningRef = useRef(0);
-  const frameRef = useRef(0);
   const animRef = useRef<number>(0);
+  const bubblesRef = useRef<Bubble[]>([]);
+  const planktonRef = useRef<Plankton[]>([]);
+  const setScreen = useGameStore(s => s.setScreen);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const [hoveredBtn, setHoveredBtn] = useState<string | null>(null);
+  const timeRef = useRef(0);
 
-  const initRain = useCallback(() => {
-    const drops: RainDrop[] = [];
-    for (let i = 0; i < 200; i++) {
-      drops.push({
-        x: Math.random() * 900,
-        y: Math.random() * 700,
-        speed: 4 + Math.random() * 8,
-        length: 10 + Math.random() * 20,
-        opacity: 0.1 + Math.random() * 0.4,
-      });
-    }
-    rainRef.current = drops;
+  // Initialize particles
+  useEffect(() => {
+    bubblesRef.current = Array.from({ length: 40 }, () => ({
+      x: Math.random() * 1200,
+      y: 400 + Math.random() * 600,
+      r: 2 + Math.random() * 6,
+      speed: 0.3 + Math.random() * 1.2,
+      drift: (Math.random() - 0.5) * 0.5,
+      opacity: 0.2 + Math.random() * 0.5,
+    }));
+    planktonRef.current = Array.from({ length: 60 }, () => ({
+      x: Math.random() * 1200,
+      y: Math.random() * 800,
+      size: 1 + Math.random() * 3,
+      glow: Math.random(),
+      speed: 0.1 + Math.random() * 0.4,
+      angle: Math.random() * Math.PI * 2,
+    }));
   }, []);
 
-  const initWhispers = useCallback(() => {
-    const ws: Whisper[] = [];
-    for (let i = 0; i < 8; i++) {
-      ws.push(createWhisper());
-    }
-    whispersRef.current = ws;
-  }, []);
-
-  const createWhisper = (): Whisper => ({
-    x: Math.random() * 800,
-    y: 100 + Math.random() * 500,
-    text: WHISPER_TEXTS[Math.floor(Math.random() * WHISPER_TEXTS.length)],
-    opacity: 0,
-    speed: 0.2 + Math.random() * 0.3,
-    drift: (Math.random() - 0.5) * 0.5,
-    life: 0,
-    maxLife: 200 + Math.random() * 300,
-  });
-
+  // Animation loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d')!;
-    canvas.width = 900;
-    canvas.height = 700;
-
-    initRain();
-    initWhispers();
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
 
     const animate = () => {
-      frameRef.current++;
-      const frame = frameRef.current;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-      // Lightning
-      if (lightningRef.current > 0) {
-        lightningRef.current -= 0.05;
-      } else if (Math.random() < 0.003) {
-        lightningRef.current = 1;
+      const W = canvas.width;
+      const H = canvas.height;
+      timeRef.current += 0.016;
+
+      // Deep sea background gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#020818');
+      grad.addColorStop(0.3, '#040d2a');
+      grad.addColorStop(0.7, '#061535');
+      grad.addColorStop(1, '#0a1e45');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Caustic light rays from above
+      ctx.save();
+      ctx.globalAlpha = 0.03;
+      for (let i = 0; i < 5; i++) {
+        const x = 200 + i * 200 + Math.sin(timeRef.current * 0.3 + i) * 50;
+        ctx.beginPath();
+        ctx.moveTo(x - 30, 0);
+        ctx.lineTo(x + 30, 0);
+        ctx.lineTo(x + 80 + Math.sin(timeRef.current * 0.5 + i) * 20, H);
+        ctx.lineTo(x - 80 + Math.sin(timeRef.current * 0.5 + i) * 20, H);
+        ctx.closePath();
+        ctx.fillStyle = '#4488cc';
+        ctx.fill();
       }
+      ctx.restore();
 
-      // Clear
-      ctx.fillStyle = `rgba(10, 10, 26, ${0.9 - lightningRef.current * 0.3})`;
-      ctx.fillRect(0, 0, 900, 700);
+      // Bioluminescent plankton
+      planktonRef.current.forEach(p => {
+        p.x += Math.cos(p.angle) * p.speed;
+        p.y += Math.sin(p.angle) * p.speed;
+        p.angle += (Math.random() - 0.5) * 0.1;
+        p.glow = 0.3 + Math.sin(timeRef.current * 2 + p.x * 0.01) * 0.7;
 
-      // Sky gradient
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, 400);
-      skyGrad.addColorStop(0, `rgba(15, 15, 35, ${0.8 + lightningRef.current * 0.2})`);
-      skyGrad.addColorStop(1, `rgba(25, 25, 50, ${0.6 + lightningRef.current * 0.3})`);
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, 900, 400);
+        if (p.x < 0) p.x = W;
+        if (p.x > W) p.x = 0;
+        if (p.y < 0) p.y = H;
+        if (p.y > H) p.y = 0;
 
-      // City skyline silhouette
-      ctx.fillStyle = `rgba(8, 8, 20, ${0.9 - lightningRef.current * 0.4})`;
+        ctx.save();
+        ctx.globalAlpha = p.glow * 0.6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = '#00ffaa';
+        ctx.fill();
+        ctx.globalAlpha = p.glow * 0.2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#00ffaa';
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Bubbles
+      bubblesRef.current.forEach(b => {
+        b.y -= b.speed;
+        b.x += b.drift + Math.sin(timeRef.current + b.x * 0.01) * 0.3;
+
+        if (b.y < -20) {
+          b.y = H + 10;
+          b.x = Math.random() * W;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = b.opacity;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.strokeStyle = '#4488cc';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        // Highlight
+        ctx.beginPath();
+        ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200, 230, 255, 0.5)';
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Deep sea floor silhouette
+      ctx.save();
+      ctx.globalAlpha = 0.4;
       ctx.beginPath();
-      ctx.moveTo(0, 420);
-      // Building silhouettes
-      const buildings = [
-        [0, 420], [0, 350], [40, 350], [40, 300], [80, 300], [80, 360],
-        [120, 360], [120, 280], [160, 280], [160, 340], [200, 340], [200, 290],
-        [220, 290], [220, 250], [260, 250], [260, 310], [300, 310], [300, 270],
-        [340, 270], [340, 330], [380, 330], [380, 240], [420, 240], [420, 350],
-        [460, 350], [460, 290], [500, 290], [500, 320], [540, 320], [540, 260],
-        [560, 260], [560, 230], [600, 230], [600, 300], [640, 300], [640, 350],
-        [680, 350], [680, 280], [720, 280], [720, 310], [760, 310], [760, 340],
-        [800, 340], [800, 290], [840, 290], [840, 370], [900, 370], [900, 420],
-      ];
-      for (const [x, y] of buildings) {
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 20) {
+        const y = H - 30 + Math.sin(x * 0.02 + timeRef.current * 0.2) * 10 + Math.sin(x * 0.05) * 15;
         ctx.lineTo(x, y);
       }
-      ctx.lineTo(900, 700);
-      ctx.lineTo(0, 700);
+      ctx.lineTo(W, H);
       ctx.closePath();
+      ctx.fillStyle = '#020510';
       ctx.fill();
+      ctx.restore();
 
-      // City fires (orange glows)
-      const fires = [[130, 350], [350, 330], [550, 310], [750, 340]];
-      for (const [fx, fy] of fires) {
-        const fireGrad = ctx.createRadialGradient(fx, fy, 0, fx, fy, 40 + Math.sin(frame * 0.05) * 10);
-        fireGrad.addColorStop(0, 'rgba(255, 100, 20, 0.4)');
-        fireGrad.addColorStop(0.5, 'rgba(255, 60, 10, 0.15)');
-        fireGrad.addColorStop(1, 'rgba(255, 30, 0, 0)');
-        ctx.fillStyle = fireGrad;
-        ctx.fillRect(fx - 60, fy - 60, 120, 120);
+      // Distant station silhouette
+      ctx.save();
+      ctx.globalAlpha = 0.15;
+      const stX = W * 0.5;
+      const stY = H * 0.45;
+      ctx.fillStyle = '#1a3050';
+      // Main dome
+      ctx.beginPath();
+      ctx.ellipse(stX, stY + 30, 180, 80, 0, Math.PI, 0);
+      ctx.fill();
+      // Tower
+      ctx.fillRect(stX - 20, stY - 80, 40, 100);
+      // Side pods
+      ctx.beginPath();
+      ctx.ellipse(stX - 120, stY + 10, 50, 30, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(stX + 120, stY + 10, 50, 30, 0, Math.PI, 0);
+      ctx.fill();
+      // Windows
+      ctx.fillStyle = '#44aaff';
+      ctx.globalAlpha = 0.3 + Math.sin(timeRef.current * 0.5) * 0.1;
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(stX - 60 + i * 18, stY - 10, 4, 6);
       }
-
-      // Rain
-      const rain = rainRef.current;
-      ctx.strokeStyle = `rgba(150, 170, 200, 0.3)`;
-      ctx.lineWidth = 1;
-      for (const drop of rain) {
-        ctx.globalAlpha = drop.opacity;
-        ctx.beginPath();
-        ctx.moveTo(drop.x, drop.y);
-        ctx.lineTo(drop.x - 1, drop.y + drop.length);
-        ctx.stroke();
-
-        drop.y += drop.speed;
-        drop.x -= 0.5;
-        if (drop.y > 700) {
-          drop.y = -drop.length;
-          drop.x = Math.random() * 900;
-        }
-      }
-      ctx.globalAlpha = 1;
-
-      // Lightning flash overlay
-      if (lightningRef.current > 0.5) {
-        ctx.fillStyle = `rgba(200, 210, 255, ${(lightningRef.current - 0.5) * 0.3})`;
-        ctx.fillRect(0, 0, 900, 700);
-      }
-
-      // Fog layers
-      for (let i = 0; i < 3; i++) {
-        const fogX = (frame * 0.3 * (i + 1)) % 1200 - 150;
-        const fogGrad = ctx.createRadialGradient(fogX, 450 + i * 30, 0, fogX, 450 + i * 30, 200);
-        fogGrad.addColorStop(0, 'rgba(40, 50, 70, 0.15)');
-        fogGrad.addColorStop(1, 'rgba(40, 50, 70, 0)');
-        ctx.fillStyle = fogGrad;
-        ctx.fillRect(0, 350, 900, 200);
-      }
-
-      // Whisper particles
-      const whispers = whispersRef.current;
-      ctx.font = '12px monospace';
-      for (let i = 0; i < whispers.length; i++) {
-        const w = whispers[i];
-        w.life++;
-        w.x += w.drift;
-        w.y -= w.speed;
-
-        // Fade in/out
-        const progress = w.life / w.maxLife;
-        if (progress < 0.2) {
-          w.opacity = progress / 0.2 * 0.4;
-        } else if (progress > 0.8) {
-          w.opacity = (1 - progress) / 0.2 * 0.4;
-        } else {
-          w.opacity = 0.4;
-        }
-
-        ctx.fillStyle = `rgba(180, 160, 200, ${w.opacity})`;
-        ctx.fillText(w.text, w.x, w.y);
-
-        if (w.life >= w.maxLife) {
-          whispers[i] = createWhisper();
-        }
-      }
+      ctx.restore();
 
       animRef.current = requestAnimationFrame(animate);
     };
 
-    animate();
-
+    animRef.current = requestAnimationFrame(animate);
     return () => {
+      window.removeEventListener('resize', resize);
       cancelAnimationFrame(animRef.current);
     };
-  }, [initRain, initWhispers]);
+  }, []);
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-[#0a0a1a]">
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0 w-full h-full object-cover"
-      />
+    <div className="relative w-full h-screen overflow-hidden select-none">
+      <canvas ref={canvasRef} className="absolute inset-0" />
 
-      {/* Title & Menu Overlay */}
-      <div className="relative z-10 flex flex-col items-center justify-center h-full">
+      {/* Vignette overlay */}
+      <div className="absolute inset-0 pointer-events-none" style={{
+        background: 'radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.7) 100%)',
+      }} />
+
+      {/* Content */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center z-10">
         {/* Title */}
-        <div className="text-center mb-12">
-          <h1 className="text-6xl md:text-8xl font-bold tracking-widest text-transparent bg-clip-text bg-gradient-to-b from-red-400 via-red-600 to-red-900"
-            style={{ textShadow: '0 0 40px rgba(220, 38, 38, 0.5), 0 0 80px rgba(220, 38, 38, 0.2)' }}>
-            THE NOTE
+        <div className="mb-2 text-center">
+          <h1 className="text-6xl md:text-8xl font-black tracking-widest text-transparent bg-clip-text"
+            style={{
+              backgroundImage: 'linear-gradient(180deg, #00ffcc 0%, #0088ff 50%, #0044aa 100%)',
+              textShadow: '0 0 40px rgba(0, 150, 255, 0.3)',
+              filter: 'drop-shadow(0 0 20px rgba(0, 150, 255, 0.4))',
+            }}>
+            DEEP BREACH
           </h1>
-          <h2 className="text-2xl md:text-4xl tracking-[0.5em] text-gray-400 mt-2 font-light">
-            APOCALYPSE
-          </h2>
-          <div className="w-32 h-0.5 bg-gradient-to-r from-transparent via-red-600 to-transparent mx-auto mt-4" />
-          <p className="text-gray-600 mt-4 text-sm tracking-widest">APARTMENT NO. 9</p>
+          <div className="text-sm md:text-base tracking-[0.5em] text-cyan-300/60 mt-2 uppercase font-mono">
+            Nereus-7 Research Station
+          </div>
+          <div className="w-48 h-px mx-auto mt-3 bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent" />
         </div>
 
-        {/* Menu Buttons */}
-        <div className="flex flex-col gap-4 w-64">
-          <button
-            onClick={() => setScreen('characterSelect')}
-            className="group relative px-8 py-4 bg-red-900/30 border border-red-800/50 text-red-200 text-lg tracking-widest hover:bg-red-900/50 hover:border-red-600/70 transition-all duration-300"
-          >
-            <span className="relative z-10">SURVIVE</span>
-          </button>
+        {/* Subtitle */}
+        <p className="text-cyan-200/40 text-sm md:text-base max-w-md text-center mb-10 px-4 font-mono">
+          Something lurks beneath the surface. Trust no one. Survive the deep.
+        </p>
 
+        {/* Menu buttons */}
+        <div className="flex flex-col gap-4 w-72">
           <button
-            className="px-8 py-3 bg-gray-900/30 border border-gray-700/50 text-gray-400 tracking-widest hover:bg-gray-800/40 hover:border-gray-600/70 transition-all duration-300 text-sm"
-            onClick={() => {
-              // Show controls
+            onClick={() => setScreen('setup')}
+            onMouseEnter={() => setHoveredBtn('play')}
+            onMouseLeave={() => setHoveredBtn(null)}
+            className="relative px-8 py-4 rounded-lg font-bold text-lg uppercase tracking-wider transition-all duration-300 overflow-hidden group"
+            style={{
+              background: hoveredBtn === 'play'
+                ? 'linear-gradient(135deg, #0066cc, #00aaff)'
+                : 'linear-gradient(135deg, #003366, #005599)',
+              color: '#e0f0ff',
+              border: '1px solid rgba(0, 150, 255, 0.4)',
+              boxShadow: hoveredBtn === 'play'
+                ? '0 0 30px rgba(0, 150, 255, 0.4), inset 0 0 30px rgba(0, 150, 255, 0.1)'
+                : '0 0 15px rgba(0, 150, 255, 0.2)',
             }}
           >
-            CONTROLS
+            <span className="relative z-10">Dive In</span>
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-400/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
+          </button>
+
+          <button
+            onClick={() => setShowHowToPlay(true)}
+            onMouseEnter={() => setHoveredBtn('howto')}
+            onMouseLeave={() => setHoveredBtn(null)}
+            className="relative px-8 py-3 rounded-lg font-semibold text-base uppercase tracking-wider transition-all duration-300 overflow-hidden group"
+            style={{
+              background: hoveredBtn === 'howto'
+                ? 'rgba(0, 100, 150, 0.3)'
+                : 'rgba(0, 60, 100, 0.2)',
+              color: '#88ccff',
+              border: '1px solid rgba(0, 150, 255, 0.25)',
+            }}
+          >
+            <span className="relative z-10">How to Play</span>
           </button>
         </div>
 
-        {/* Creature Showcase */}
-        <div className="absolute bottom-8 left-0 right-0 flex justify-center gap-8 text-xs text-gray-600 tracking-widest">
-          <span className="animate-pulse">◉ SHAMBLER</span>
-          <span className="animate-pulse" style={{ animationDelay: '0.5s' }}>◉ SMILER</span>
-          <span className="animate-pulse" style={{ animationDelay: '1s' }}>◉ THE WRITER</span>
-        </div>
-
-        {/* Bottom tagline */}
-        <div className="absolute bottom-24 text-center">
-          <p className="text-gray-700 text-xs tracking-[0.3em]">7 NIGHTS · 3 NAMES · 1 TRUTH</p>
+        {/* Version */}
+        <div className="absolute bottom-6 text-cyan-900/40 text-xs font-mono">
+          v0.1.0 — Depth: 11,847m
         </div>
       </div>
+
+      {/* How to Play Modal */}
+      {showHowToPlay && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => setShowHowToPlay(false)}>
+          <div className="bg-slate-900/95 border border-cyan-900/50 rounded-xl max-w-lg w-full max-h-[80vh] overflow-y-auto p-6"
+            onClick={e => e.stopPropagation()}>
+            <h2 className="text-2xl font-bold text-cyan-400 mb-4">How to Play</h2>
+            
+            <div className="space-y-4 text-cyan-100/80 text-sm">
+              <div>
+                <h3 className="text-cyan-300 font-semibold mb-1">🎯 Objective</h3>
+                <p>You are aboard Nereus-7, a deep sea research station. Among the crew are Thralls — alien parasites that have taken over crew members. Complete all protocols or eject all Thralls to win.</p>
+              </div>
+              
+              <div>
+                <h3 className="text-cyan-300 font-semibold mb-1">👥 Roles</h3>
+                <p><span className="text-blue-400 font-semibold">Researcher:</span> Complete tasks (protocols), find and eject Thralls, report dead bodies.</p>
+                <p><span className="text-red-400 font-semibold">Thrall:</span> Eliminate researchers without getting caught. Use maintenance shafts to travel unseen. Sabotage critical systems.</p>
+              </div>
+              
+              <div>
+                <h3 className="text-cyan-300 font-semibold mb-1">🎮 Controls</h3>
+                <p><b>WASD</b> — Move &nbsp;|&nbsp; <b>Mouse</b> — Aim &nbsp;|&nbsp; <b>E</b> — Interact/Task</p>
+                <p><b>R</b> — Report Body &nbsp;|&nbsp; <b>Q</b> — Emergency Tribunal</p>
+                <p><b>Space</b> — Kill (Thrall only) &nbsp;|&nbsp; <b>V</b> — Use Vent (Thrall only)</p>
+              </div>
+              
+              <div>
+                <h3 className="text-cyan-300 font-semibold mb-1">⚖️ Tribunal</h3>
+                <p>When a body is reported or emergency is called, a Tribunal begins. Discuss and vote to eject suspected Thralls — or skip if unsure.</p>
+              </div>
+              
+              <div>
+                <h3 className="text-cyan-300 font-semibold mb-1">🔴 Sabotage</h3>
+                <p>Thralls can sabotage Oxygen, Reactor, or Communications. If not fixed in time, Thralls win instantly!</p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowHowToPlay(false)}
+              className="mt-6 w-full py-2 rounded-lg bg-cyan-900/40 border border-cyan-700/30 text-cyan-300 font-semibold hover:bg-cyan-800/40 transition-colors"
+            >
+              Understood
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

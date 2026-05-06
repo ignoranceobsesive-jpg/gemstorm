@@ -14,12 +14,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "THE NOTE: APOCALYPSE — Survive 7 Nights",
-  description: "A survival horror game. Hide in Apartment No. 9 during an endless rain-soaked apocalypse. Follow the rules. Find the true name. Survive.",
-  keywords: ["horror", "survival", "game", "apartment", "apocalypse"],
-  authors: [{ name: "The Note: Apocalypse" }],
+  title: "DEEP BREACH — Nereus-7 Research Station",
+  description: "A social deduction game set in a deep sea research station. Something lurks beneath the surface. Trust no one. Survive the deep.",
+  keywords: ["game", "social deduction", "deep sea", "thriller", "multiplayer"],
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📓</text></svg>",
+    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>",
   },
 };
 

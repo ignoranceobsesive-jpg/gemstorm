@@ -1,913 +1,1308 @@
 'use client';
 
-import React, { useEffect, useRef, useCallback, useState } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import { useGameStore } from '@/game/store';
-import { CRAFTING_RECIPES, ITEM_DATA, RULE_DATA, ENEMY_DATA } from '@/game/types';
-import type { Position } from '@/game/types';
+import {
+  STATION_ROOMS, WORLD_WIDTH, WORLD_HEIGHT,
+  getRoomById, distance, VENT_CONNECTIONS,
+} from '@/game/station';
+import { Room, Position, RoomId } from '@/game/types';
 
-const TILE = 32;
+// ---- Particle Types ----
+interface BubbleParticle {
+  x: number;
+  y: number;
+  r: number;
+  speed: number;
+  drift: number;
+  opacity: number;
+  life: number;
+  maxLife: number;
+}
 
+interface DebrisParticle {
+  x: number;
+  y: number;
+  size: number;
+  angle: number;
+  rotSpeed: number;
+  driftX: number;
+  driftY: number;
+  opacity: number;
+  life: number;
+  maxLife: number;
+}
+
+// ---- Constants ----
+const PLAYER_RADIUS = 14;
+const INTERACTION_RANGE = 70;
+const KILL_RANGE = 80;
+const VENT_RANGE = 60;
+const CAMERA_LERP = 0.08;
+const MOVE_SPEED = 160;
+const MINIMAP_SCALE = 0.07;
+const MINIMAP_PADDING = 12;
+
+// ---- Fog of War helper ----
+function getVisibleRooms(currentRoomId: RoomId): Set<RoomId> {
+  const visible = new Set<RoomId>();
+  visible.add(currentRoomId);
+
+  const currentRoom = STATION_ROOMS.find(r => r.id === currentRoomId);
+  if (currentRoom) {
+    // Add connected rooms
+    currentRoom.connections.forEach(conn => {
+      visible.add(conn.toRoom);
+    });
+    // Also add rooms that connect TO this room
+    STATION_ROOMS.forEach(room => {
+      room.connections.forEach(conn => {
+        if (conn.toRoom === currentRoomId) {
+          visible.add(room.id);
+        }
+      });
+    });
+  }
+  return visible;
+}
+
+// ---- Direction triangle points ----
+function getDirectionTriangle(x: number, y: number, direction: number, size: number): [number, number][] {
+  const s = size;
+  switch (direction) {
+    case 0: // down
+      return [[x, y + s], [x - s * 0.6, y - s * 0.3], [x + s * 0.6, y - s * 0.3]];
+    case 1: // left
+      return [[x - s, y], [x + s * 0.3, y - s * 0.6], [x + s * 0.3, y + s * 0.6]];
+    case 2: // up
+      return [[x, y - s], [x - s * 0.6, y + s * 0.3], [x + s * 0.6, y + s * 0.3]];
+    case 3: // right
+      return [[x + s, y], [x - s * 0.3, y - s * 0.6], [x - s * 0.3, y + s * 0.6]];
+    default:
+      return [[x, y + s], [x - s * 0.6, y - s * 0.3], [x + s * 0.6, y - s * 0.3]];
+  }
+}
+
+// ---- Object rendering helper ----
+function drawRoomObject(ctx: CanvasRenderingContext2D, obj: Room['objects'][0], camX: number, camY: number, time: number) {
+  const ox = obj.position.x - camX;
+  const oy = obj.position.y - camY;
+
+  ctx.save();
+
+  // Base shape
+  ctx.fillStyle = obj.color;
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+
+  switch (obj.type) {
+    case 'desk':
+    case 'table':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      ctx.strokeRect(ox, oy, obj.width, obj.height);
+      // Surface highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fillRect(ox + 2, oy + 2, obj.width - 4, 4);
+      break;
+
+    case 'monitor':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      // Screen glow
+      ctx.fillStyle = '#0a3a2a';
+      ctx.fillRect(ox + 3, oy + 3, obj.width - 6, obj.height - 6);
+      ctx.fillStyle = `rgba(0, 255, 150, ${0.15 + Math.sin(time * 2 + ox * 0.1) * 0.08})`;
+      ctx.fillRect(ox + 3, oy + 3, obj.width - 6, obj.height - 6);
+      break;
+
+    case 'terminal':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      ctx.strokeRect(ox, oy, obj.width, obj.height);
+      // Terminal screen
+      ctx.fillStyle = '#0a2a1a';
+      ctx.fillRect(ox + 5, oy + 5, obj.width - 10, obj.height * 0.5);
+      ctx.fillStyle = `rgba(0, 200, 100, ${0.2 + Math.sin(time * 3 + oy * 0.05) * 0.1})`;
+      ctx.fillRect(ox + 5, oy + 5, obj.width - 10, obj.height * 0.5);
+      break;
+
+    case 'tank':
+      // Glass tank
+      ctx.fillStyle = 'rgba(0, 60, 120, 0.6)';
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      ctx.strokeStyle = 'rgba(100, 180, 255, 0.3)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ox, oy, obj.width, obj.height);
+      // Water shimmer
+      ctx.fillStyle = `rgba(0, 150, 255, ${0.08 + Math.sin(time * 1.5 + ox) * 0.04})`;
+      ctx.fillRect(ox + 3, oy + 3, obj.width - 6, obj.height - 6);
+      // Bubbles in tank
+      for (let i = 0; i < 3; i++) {
+        const bx = ox + 8 + (i * obj.width / 3);
+        const by = oy + obj.height - 10 - ((time * 20 + i * 15) % obj.height);
+        ctx.beginPath();
+        ctx.arc(bx, by, 2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(150, 220, 255, 0.3)';
+        ctx.fill();
+      }
+      break;
+
+    case 'machine':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      ctx.strokeRect(ox, oy, obj.width, obj.height);
+      // Machine details
+      ctx.fillStyle = 'rgba(255, 100, 50, 0.3)';
+      ctx.fillRect(ox + 5, oy + 5, 8, 8);
+      ctx.fillStyle = `rgba(255, 200, 0, ${0.2 + Math.sin(time * 4) * 0.15})`;
+      ctx.fillRect(ox + obj.width - 12, oy + 5, 6, 6);
+      break;
+
+    case 'bed':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      // Pillow
+      ctx.fillStyle = '#d1d5db';
+      ctx.fillRect(ox + 4, oy + 3, obj.width - 8, 10);
+      // Blanket
+      ctx.fillStyle = '#93c5fd';
+      ctx.fillRect(ox + 2, oy + 14, obj.width - 4, obj.height - 16);
+      break;
+
+    case 'crate':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      ctx.strokeStyle = 'rgba(255,200,100,0.15)';
+      ctx.lineWidth = 1;
+      // Cross pattern
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + obj.width, oy + obj.height);
+      ctx.moveTo(ox + obj.width, oy);
+      ctx.lineTo(ox, oy + obj.height);
+      ctx.stroke();
+      break;
+
+    case 'locker':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      ctx.strokeRect(ox, oy, obj.width, obj.height);
+      // Handle
+      ctx.fillStyle = '#9ca3af';
+      ctx.fillRect(ox + obj.width - 8, oy + obj.height * 0.4, 3, 8);
+      break;
+
+    case 'chair':
+      ctx.beginPath();
+      ctx.arc(ox + obj.width / 2, oy + obj.height / 2, obj.width / 2, 0, Math.PI * 2);
+      ctx.fillStyle = obj.color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.stroke();
+      break;
+
+    case 'valve':
+      ctx.beginPath();
+      ctx.arc(ox + obj.width / 2, oy + obj.height / 2, obj.width / 2, 0, Math.PI * 2);
+      ctx.fillStyle = obj.color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Cross handle
+      ctx.beginPath();
+      ctx.moveTo(ox + 2, oy + obj.height / 2);
+      ctx.lineTo(ox + obj.width - 2, oy + obj.height / 2);
+      ctx.moveTo(ox + obj.width / 2, oy + 2);
+      ctx.lineTo(ox + obj.width / 2, oy + obj.height - 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      break;
+
+    case 'panel':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      ctx.strokeRect(ox, oy, obj.width, obj.height);
+      // Blinking lights
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(ox + 8 + i * 12, oy + obj.height / 2, 3, 0, Math.PI * 2);
+        ctx.fillStyle = i === 0
+          ? `rgba(0, 255, 100, ${0.5 + Math.sin(time * 3) * 0.3})`
+          : i === 1
+            ? `rgba(255, 200, 0, ${0.3 + Math.sin(time * 2 + 1) * 0.2})`
+            : 'rgba(100,100,100,0.3)';
+        ctx.fill();
+      }
+      break;
+
+    case 'pipe':
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      // Pipe joints
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      for (let px = 0; px < obj.width; px += 40) {
+        ctx.fillRect(ox + px, oy - 2, 8, obj.height + 4);
+      }
+      break;
+
+    default:
+      ctx.fillRect(ox, oy, obj.width, obj.height);
+      break;
+  }
+
+  // Interactive glow
+  if (obj.interactive) {
+    ctx.strokeStyle = `rgba(0, 200, 255, ${0.15 + Math.sin(time * 2) * 0.08})`;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ox - 2, oy - 2, obj.width + 4, obj.height + 4);
+  }
+
+  ctx.restore();
+}
+
+// ---- Main Component ----
 export default function GameWorld() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animFrameRef = useRef<number>(0);
   const keysRef = useRef<Set<string>>(new Set());
-  const mousePosRef = useRef<Position>({ x: 0, y: 0 });
-  const mouseDownRef = useRef(false);
-  const lastFrameRef = useRef(0);
-  const animRef = useRef<number>(0);
-  const canvasRectRef = useRef<DOMRect | null>(null);
-
-  // Store state
+  const cameraRef = useRef<Position>({ x: 0, y: 0 });
+  const timeRef = useRef(0);
+  const lastTimeRef = useRef(performance.now());
+  const bubblesRef = useRef<BubbleParticle[]>([]);
+  const debrisRef = useRef<DebrisParticle[]>([]);
+  // Store selectors - minimal to avoid re-renders
+  const localPlayerId = useGameStore(s => s.localPlayerId);
   const screen = useGameStore(s => s.screen);
-  const phase = useGameStore(s => s.phase);
-  const night = useGameStore(s => s.night);
-  const player = useGameStore(s => s.player);
-  const rooms = useGameStore(s => s.rooms);
-  const enemies = useGameStore(s => s.enemies);
-  const projectiles = useGameStore(s => s.projectiles);
-  const noisemakers = useGameStore(s => s.noisemakers);
-  const damageNumbers = useGameStore(s => s.damageNumbers);
-  const ruleState = useGameStore(s => s.ruleState);
-  const nightTimer = useGameStore(s => s.nightTimer);
-  const dayTimer = useGameStore(s => s.dayTimer);
-  const currentWave = useGameStore(s => s.currentWave);
-  const totalWaves = useGameStore(s => s.totalWaves);
-  const breathingActive = useGameStore(s => s.breathingActive);
-  const phantomKnocking = useGameStore(s => s.phantomKnocking);
-  const interactionPrompt = useGameStore(s => s.interactionPrompt);
-  const lastEventMessage = useGameStore(s => s.lastEventMessage);
-  const eventMessageTimer = useGameStore(s => s.eventMessageTimer);
-  const showInventory = useGameStore(s => s.showInventory);
-  const showCrafting = useGameStore(s => s.showCrafting);
-  const showNote = useGameStore(s => s.showNote);
-  const showTV = useGameStore(s => s.showTV);
-  const showGameOver = useGameStore(s => s.showGameOver);
-  const showVictory = useGameStore(s => s.showVictory);
-  const hudVisible = useGameStore(s => s.hudVisible);
-  const tvMessages = useGameStore(s => s.tvMessages);
-  const noteEntries = useGameStore(s => s.noteEntries);
-  const xp = useGameStore(s => s.xp);
-  const fragmentsFound = useGameStore(s => s.fragmentsFound);
-  const transitionTimer = useGameStore(s => s.transitionTimer);
-  const anomalies = useGameStore(s => s.anomalies);
+  const activeSabotage = useGameStore(s => s.activeSabotage);
+  const miniGameActive = useGameStore(s => s.miniGame.isActive);
 
-  const updateGame = useGameStore(s => s.updateGame);
-  const toggleFlashlight = useGameStore(s => s.toggleFlashlight);
-  const switchWeapon = useGameStore(s => s.switchWeapon);
-  const toggleInventory = useGameStore(s => s.toggleInventory);
-  const toggleCrafting = useGameStore(s => s.toggleCrafting);
-  const toggleNote = useGameStore(s => s.toggleNote);
-  const toggleTV = useGameStore(s => s.toggleTV);
-  const useItem = useGameStore(s => s.useItem);
-  const throwNoisemaker = useGameStore(s => s.throwNoisemaker);
-  const restartGame = useGameStore(s => s.restartGame);
-  const getCanvasOffset = useGameStore(s => s.getCanvasOffset);
-
-  // Canvas rendering
-  const render = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d')!;
-    const p = player;
-    const offset = getCanvasOffset();
-
-    // Resize canvas
-    const rect = canvas.getBoundingClientRect();
-    if (canvas.width !== rect.width || canvas.height !== rect.height) {
-      canvas.width = rect.width;
-      canvas.height = rect.height;
-    }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Background
-    ctx.fillStyle = '#050510';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.save();
-    ctx.translate(offset.x, offset.y);
-
-    // ---- ROOMS ----
-    for (const room of rooms) {
-      // Floor
-      ctx.fillStyle = room.floorColor;
-      ctx.fillRect(room.x, room.y, room.width, room.height);
-
-      // Room name
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.font = '11px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(room.name, room.x + room.width / 2, room.y + 16);
-
-      // Walls
-      ctx.strokeStyle = '#2a2a4a';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(room.x, room.y, room.width, room.height);
-
-      // Containers
-      for (const container of room.containers) {
-        ctx.fillStyle = container.searched ? `${container.color}44` : container.color;
-        ctx.fillRect(container.x, container.y, container.width, container.height);
-        ctx.strokeStyle = container.searched ? '#555' : '#888';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(container.x, container.y, container.width, container.height);
-        if (!container.searched) {
-          ctx.fillStyle = '#fbbf24';
-          ctx.font = '8px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('⬡', container.x + container.width / 2, container.y + container.height / 2 + 3);
-        }
-      }
-
-      // Barricades
-      for (const barricade of room.barricades) {
-        if (barricade.broken) {
-          ctx.fillStyle = '#3a1515';
-          ctx.fillRect(barricade.x, barricade.y, barricade.width, barricade.height);
-        } else {
-          const hpPct = barricade.health / barricade.maxHealth;
-          const r = Math.floor(139 + (1 - hpPct) * 100);
-          const g = Math.floor(69 * hpPct);
-          const b = Math.floor(19 * hpPct);
-          ctx.fillStyle = `rgb(${r},${g},${b})`;
-          ctx.fillRect(barricade.x, barricade.y, barricade.width, barricade.height);
-          // Health bar
-          const barW = barricade.direction === 'horizontal' ? barricade.width : 4;
-          const barH = barricade.direction === 'horizontal' ? 3 : barricade.height;
-          const barX = barricade.x;
-          const barY = barricade.direction === 'horizontal' ? barricade.y - 6 : barricade.y;
-          ctx.fillStyle = '#333';
-          ctx.fillRect(barX, barY, barW, barH);
-          ctx.fillStyle = hpPct > 0.5 ? '#22c55e' : hpPct > 0.25 ? '#eab308' : '#ef4444';
-          ctx.fillRect(barX, barY, barW * hpPct, barH);
-        }
-      }
-
-      // Hiding spots
-      for (const spot of room.hidingSpots) {
-        ctx.fillStyle = spot.color + '66';
-        ctx.fillRect(spot.x, spot.y, spot.width, spot.height);
-        ctx.strokeStyle = '#4a6741';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
-        ctx.strokeRect(spot.x, spot.y, spot.width, spot.height);
-        ctx.setLineDash([]);
-      }
-
-      // Interactables
-      for (const interactable of room.interactables) {
-        ctx.fillStyle = interactable.used ? `${interactable.color}44` : interactable.color;
-        ctx.fillRect(interactable.x, interactable.y, interactable.width, interactable.height);
-        ctx.strokeStyle = interactable.used ? '#555' : '#aaa';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(interactable.x, interactable.y, interactable.width, interactable.height);
-
-        // Label
-        ctx.fillStyle = '#ddd';
-        ctx.font = '8px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(interactable.name, interactable.x + interactable.width / 2, interactable.y - 4);
-      }
-
-      // Connections (doorways)
-      for (const conn of room.connections) {
-        ctx.fillStyle = room.floorColor;
-        ctx.fillRect(conn.doorX, conn.doorY, conn.width, 6);
-      }
-    }
-
-    // ---- NOISEMAKERS ----
-    for (const nm of noisemakers) {
-      const pulse = Math.sin(Date.now() * 0.01) * 5;
-      ctx.beginPath();
-      ctx.arc(nm.x, nm.y, 10 + pulse, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(96, 165, 250, 0.3)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(nm.x, nm.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#60a5fa';
-      ctx.fill();
-      // Sound wave rings
-      const ringRadius = 20 + (1 - nm.timer / nm.maxTimer) * 80;
-      ctx.beginPath();
-      ctx.arc(nm.x, nm.y, ringRadius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(96, 165, 250, ${0.3 * (nm.timer / nm.maxTimer)})`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-
-    // ---- ENEMIES ----
-    for (const enemy of enemies) {
-      ctx.save();
-      ctx.translate(enemy.x, enemy.y);
-
-      if (enemy.type === 'smiler') {
-        // Smiler: just a face
-        ctx.beginPath();
-        ctx.arc(0, 0, 12, 0, Math.PI * 2);
-        ctx.fillStyle = '#fbbf24';
-        ctx.fill();
-        // Eyes
-        ctx.fillStyle = '#000';
-        ctx.fillRect(-6, -4, 4, 4);
-        ctx.fillRect(2, -4, 4, 4);
-        // Smile
-        ctx.beginPath();
-        ctx.arc(0, 0, 7, 0.1, Math.PI - 0.1);
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      } else if (enemy.type === 'giant') {
-        // Giant: huge dark shape
-        ctx.beginPath();
-        ctx.arc(0, 0, 30, 0, Math.PI * 2);
-        ctx.fillStyle = '#1a1a2e';
-        ctx.fill();
-        ctx.strokeStyle = '#c084fc';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        // Eyes
-        ctx.fillStyle = '#c084fc';
-        ctx.fillRect(-10, -8, 6, 6);
-        ctx.fillRect(4, -8, 6, 6);
-        // Notebook
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(-8, 4, 16, 12);
-        // HP bar
-        const hpPct = enemy.health / enemy.maxHealth;
-        ctx.fillStyle = '#333';
-        ctx.fillRect(-25, -38, 50, 4);
-        ctx.fillStyle = '#c084fc';
-        ctx.fillRect(-25, -38, 50 * hpPct, 4);
-        // Name
-        ctx.fillStyle = '#c084fc';
-        ctx.font = 'bold 9px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('THE WRITER', 0, -42);
-      } else if (enemy.type === 'mimic') {
-        // Mimic: looks like a survivor
-        ctx.beginPath();
-        ctx.arc(0, 0, 10, 0, Math.PI * 2);
-        ctx.fillStyle = enemy.isAttacking ? '#f97316' : '#4ade80';
-        ctx.fill();
-        if (enemy.isAttacking) {
-          ctx.fillStyle = '#fff';
-          ctx.font = '8px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('!', 0, -14);
-        }
-      } else {
-        // Standard enemies
-        const size = enemy.type === 'armored' ? 14 : 10;
-        ctx.beginPath();
-        ctx.arc(0, 0, size, 0, Math.PI * 2);
-        ctx.fillStyle = enemy.color;
-        ctx.fill();
-        ctx.strokeStyle = '#fff3';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        if (enemy.type === 'armored') {
-          // Armor plating visual
-          ctx.beginPath();
-          ctx.arc(0, 0, size - 3, 0, Math.PI * 2);
-          ctx.strokeStyle = '#999';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-
-        if (enemy.type === 'runner') {
-          // Speed lines
-          ctx.strokeStyle = '#dc2626aa';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(-8, -4); ctx.lineTo(-14, -4);
-          ctx.moveTo(-8, 0); ctx.lineTo(-16, 0);
-          ctx.moveTo(-8, 4); ctx.lineTo(-14, 4);
-          ctx.stroke();
-        }
-
-        if (enemy.type === 'spitter') {
-          ctx.fillStyle = '#65a30d';
-          ctx.fillRect(-3, 6, 6, 4);
-        }
-
-        // Stun indicator
-        if (enemy.stunTimer > 0) {
-          ctx.fillStyle = '#fff';
-          ctx.font = '10px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('★', 0, -16);
-        }
-      }
-
-      // HP bar (for non-giant)
-      if (enemy.type !== 'giant') {
-        const hpPct = enemy.health / enemy.maxHealth;
-        ctx.fillStyle = '#333';
-        ctx.fillRect(-12, -18, 24, 3);
-        ctx.fillStyle = hpPct > 0.5 ? '#22c55e' : hpPct > 0.25 ? '#eab308' : '#ef4444';
-        ctx.fillRect(-12, -18, 24 * hpPct, 3);
-      }
-
-      ctx.restore();
-    }
-
-    // ---- PROJECTILES ----
-    for (const proj of projectiles) {
-      ctx.beginPath();
-      ctx.arc(proj.x, proj.y, 3, 0, Math.PI * 2);
-      ctx.fillStyle = proj.color;
-      ctx.fill();
-      // Trail
-      ctx.beginPath();
-      ctx.moveTo(proj.x, proj.y);
-      ctx.lineTo(proj.x - proj.vx * 3, proj.y - proj.vy * 3);
-      ctx.strokeStyle = proj.color + '66';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    // ---- PLAYER ----
-    ctx.save();
-    ctx.translate(p.x, p.y);
-
-    // Flashlight cone
-    if (p.flashlight && phase === 'night') {
-      ctx.save();
-      ctx.rotate(p.direction);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, p.flashlightRange, -p.flashlightAngle, p.flashlightAngle);
-      ctx.closePath();
-      const flashGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, p.flashlightRange);
-      flashGrad.addColorStop(0, 'rgba(255, 240, 200, 0.12)');
-      flashGrad.addColorStop(0.7, 'rgba(255, 240, 200, 0.04)');
-      flashGrad.addColorStop(1, 'rgba(255, 240, 200, 0)');
-      ctx.fillStyle = flashGrad;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Player body
-    const playerColor = p.survivor?.color || '#22c55e';
-    ctx.beginPath();
-    ctx.arc(0, 0, 10, 0, Math.PI * 2);
-    ctx.fillStyle = p.isHidden ? playerColor + '44' : playerColor;
-    ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Direction indicator
-    ctx.save();
-    ctx.rotate(p.direction);
-    ctx.beginPath();
-    ctx.moveTo(12, 0);
-    ctx.lineTo(8, -4);
-    ctx.lineTo(8, 4);
-    ctx.closePath();
-    ctx.fillStyle = '#fff';
-    ctx.fill();
-    ctx.restore();
-
-    // Weapon visual
-    const weapon = p.weapons[p.currentWeaponIndex];
-    if (weapon) {
-      ctx.save();
-      ctx.rotate(p.direction);
-      ctx.fillStyle = weapon.color;
-      if (weapon.category === 'melee') {
-        ctx.fillRect(8, -2, 18, 4);
-      } else {
-        ctx.fillRect(10, -2, 14, 3);
-      }
-      ctx.restore();
-    }
-
-    ctx.restore();
-
-    // ---- DAMAGE NUMBERS ----
-    for (const dmg of damageNumbers) {
-      ctx.fillStyle = dmg.color;
-      ctx.font = `bold ${12 + dmg.value * 0.1}px monospace`;
-      ctx.textAlign = 'center';
-      ctx.globalAlpha = Math.min(1, dmg.timer * 2);
-      ctx.fillText(dmg.value > 0 ? `-${dmg.value}` : `+${Math.abs(dmg.value)}`, dmg.x, dmg.y);
-      ctx.globalAlpha = 1;
-    }
-
-    ctx.restore(); // camera transform
-
-    // ---- NIGHT OVERLAY (darkness) ----
-    if (phase === 'night') {
-      // Dark vignette
-      const vigGrad = ctx.createRadialGradient(
-        canvas.width / 2, canvas.height / 2, 100,
-        canvas.width / 2, canvas.height / 2, canvas.width * 0.7
-      );
-      vigGrad.addColorStop(0, 'rgba(0,0,0,0.3)');
-      vigGrad.addColorStop(1, 'rgba(0,0,0,0.7)');
-      ctx.fillStyle = vigGrad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Breathing warning
-      if (breathingActive) {
-        ctx.fillStyle = 'rgba(220, 38, 38, 0.15)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-
-      // Phantom knocking
-      if (phantomKnocking) {
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.1)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-    }
-
-    // Rain effect on canvas (subtle)
-    if (phase === 'night' || phase === 'nightTransition') {
-      ctx.strokeStyle = 'rgba(150, 170, 200, 0.1)';
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 40; i++) {
-        const rx = Math.random() * canvas.width;
-        const ry = Math.random() * canvas.height;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 1, ry + 10 + Math.random() * 15);
-        ctx.stroke();
-      }
-    }
-
-  }, [player, rooms, enemies, projectiles, noisemakers, damageNumbers, phase, breathingActive, phantomKnocking, getCanvasOffset]);
-
-  // Game loop
-  const gameLoop = useCallback((timestamp: number) => {
-    const dt = lastFrameRef.current ? Math.min((timestamp - lastFrameRef.current) / 1000, 0.05) : 0.016;
-    lastFrameRef.current = timestamp;
-
-    updateGame(dt, keysRef.current, mousePosRef.current, canvasRectRef.current, mouseDownRef.current);
-    render();
-
-    animRef.current = requestAnimationFrame(gameLoop);
-  }, [updateGame, render]);
-
-  // Start game loop
+  // ---- Initialize particles ----
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    bubblesRef.current = Array.from({ length: 25 }, () => ({
+      x: Math.random() * WORLD_WIDTH,
+      y: Math.random() * WORLD_HEIGHT,
+      r: 1.5 + Math.random() * 3,
+      speed: 8 + Math.random() * 15,
+      drift: (Math.random() - 0.5) * 6,
+      opacity: 0.15 + Math.random() * 0.3,
+      life: Math.random() * 10,
+      maxLife: 5 + Math.random() * 10,
+    }));
+    debrisRef.current = Array.from({ length: 15 }, () => ({
+      x: Math.random() * WORLD_WIDTH,
+      y: Math.random() * WORLD_HEIGHT,
+      size: 1 + Math.random() * 2,
+      angle: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.5,
+      driftX: (Math.random() - 0.5) * 3,
+      driftY: (Math.random() - 0.5) * 2,
+      opacity: 0.1 + Math.random() * 0.2,
+      life: Math.random() * 15,
+      maxLife: 10 + Math.random() * 15,
+    }));
+  }, []);
 
-    const updateRect = () => {
-      canvasRectRef.current = canvas.getBoundingClientRect();
-    };
-    updateRect();
-    window.addEventListener('resize', updateRect);
-
-    animRef.current = requestAnimationFrame(gameLoop);
-
-    return () => {
-      cancelAnimationFrame(animRef.current);
-      window.removeEventListener('resize', updateRect);
-    };
-  }, [gameLoop]);
-
-  // Input handlers
+  // ---- Keyboard input ----
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      keysRef.current.add(key);
+      keysRef.current.add(e.key.toLowerCase());
 
-      // Prevent default for game keys
-      if (['w', 'a', 's', 'd', 'e', 'q', 'r', 'f', 'b', 'j', 'g', 'h', 't', 'y', 'z', 'x', 'v', 'm', '1', '2', '3', '4', '5', '6'].includes(key)) {
-        e.preventDefault();
-      }
+      const state = useGameStore.getState();
+      if (state.phase !== 'playing' || state.miniGame.isActive) return;
 
-      // Single-press actions
-      if (key === 'e') {
-        keysRef.current.add('e_pressed');
-        setTimeout(() => keysRef.current.delete('e_pressed'), 100);
+      const localPlayer = state.players.find(p => p.id === state.localPlayerId);
+      if (!localPlayer || localPlayer.state !== 'alive') return;
+
+      switch (e.key.toLowerCase()) {
+        case 'e': {
+          // Interact with nearest task
+          const nearestTask = localPlayer.tasks.find(t => {
+            if (t.completed) return false;
+            return distance(localPlayer.position, t.position) < INTERACTION_RANGE;
+          });
+          if (nearestTask) {
+            state.interactTask(nearestTask.id);
+          }
+          break;
+        }
+        case 'r': {
+          // Report nearby dead body
+          const nearbyBody = state.deadBodies.find(b =>
+            distance(localPlayer.position, b.position) < INTERACTION_RANGE
+          );
+          if (nearbyBody) {
+            state.reportBody(localPlayer.id, nearbyBody.playerId);
+          }
+          break;
+        }
+        case 'q': {
+          // Call emergency tribunal when near central_hub button
+          if (localPlayer.currentRoom === 'central_hub' || localPlayer.currentRoom === 'command_center') {
+            const hub = getRoomById('central_hub');
+            const buttonPos = { x: hub.position.x + hub.width / 2, y: hub.position.y + hub.height / 2 };
+            if (distance(localPlayer.position, buttonPos) < 150) {
+              state.callTribunal(localPlayer.id, 'emergency');
+            }
+          }
+          break;
+        }
+        case ' ': {
+          // Kill nearby player (Thrall only)
+          e.preventDefault();
+          if (localPlayer.role !== 'thrall') break;
+          if (localPlayer.killCooldown > 0) break;
+
+          const nearbyVictim = state.players.find(p =>
+            p.id !== localPlayer.id &&
+            p.state === 'alive' &&
+            p.visible &&
+            distance(localPlayer.position, p.position) < KILL_RANGE
+          );
+          if (nearbyVictim) {
+            state.killPlayer(localPlayer.id, nearbyVictim.id);
+          }
+          break;
+        }
+        case 'v': {
+          // Use vent (Thrall only)
+          if (localPlayer.role !== 'thrall') break;
+          state.useVent(localPlayer.id);
+          break;
+        }
       }
-      if (key === 'f') toggleFlashlight();
-      if (key === 'q') toggleNote();
-      if (key === 'i') toggleInventory();
-      if (key === 'c') toggleCrafting();
-      if (key === 'b') useItem('bandage');
-      if (key === 'j') useItem('painkillers');
-      if (key === 'g') useItem('antiseptic');
-      if (key === 'h') useItem('firstAidKit');
-      if (key === 't') throwNoisemaker();
-      if (key === '1') switchWeapon(0);
-      if (key === '2') switchWeapon(1);
-      if (key === '3') switchWeapon(2);
-      if (key === '4') switchWeapon(3);
-      if (key === '5') switchWeapon(4);
-      if (key === '6') switchWeapon(5);
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.key.toLowerCase());
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
-      mousePosRef.current = { x: e.clientX, y: e.clientY };
-    };
-
-    const handleMouseDown = () => { mouseDownRef.current = true; };
-    const handleMouseUp = () => { mouseDownRef.current = false; };
-
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('mouseup', handleMouseUp);
-
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [toggleFlashlight, toggleNote, toggleInventory, toggleCrafting, useItem, throwNoisemaker, switchWeapon]);
-
-  // Mouse down state for continuous firing
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (mouseDownRef.current) {
-        // Handled in game loop via keys
-      }
-    }, 100);
-    return () => clearInterval(interval);
   }, []);
 
-  const weapon = player.weapons[player.currentWeaponIndex];
+  // ---- Render function ----
+  const render = useCallback((
+    ctx: CanvasRenderingContext2D,
+    state: ReturnType<typeof useGameStore.getState>,
+    dt: number,
+  ) => {
+    const W = ctx.canvas.width;
+    const H = ctx.canvas.height;
+    const time = timeRef.current;
+    const localPlayer = state.players.find(p => p.id === state.localPlayerId);
+
+    if (!localPlayer) return;
+
+    // ---- Camera: smooth follow local player ----
+    const targetCamX = localPlayer.position.x - W / 2;
+    const targetCamY = localPlayer.position.y - H / 2;
+    cameraRef.current.x += (targetCamX - cameraRef.current.x) * CAMERA_LERP;
+    cameraRef.current.y += (targetCamY - cameraRef.current.y) * CAMERA_LERP;
+
+    // Clamp camera to world bounds
+    cameraRef.current.x = Math.max(0, Math.min(WORLD_WIDTH - W, cameraRef.current.x));
+    cameraRef.current.y = Math.max(0, Math.min(WORLD_HEIGHT - H, cameraRef.current.y));
+
+    const camX = cameraRef.current.x;
+    const camY = cameraRef.current.y;
+
+    // Screen shake
+    let shakeX = 0;
+    let shakeY = 0;
+    if (state.screenShake > 0) {
+      shakeX = (Math.random() - 0.5) * state.screenShake * 2;
+      shakeY = (Math.random() - 0.5) * state.screenShake * 2;
+    }
+
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+
+    // ---- Deep ocean background ----
+    const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.8);
+    bgGrad.addColorStop(0, '#030a18');
+    bgGrad.addColorStop(0.5, '#020815');
+    bgGrad.addColorStop(1, '#010510');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // ---- Caustic light patterns ----
+    ctx.save();
+    ctx.globalAlpha = 0.02;
+    for (let i = 0; i < 8; i++) {
+      const cx = (i * 350 + Math.sin(time * 0.3 + i * 1.5) * 120) - camX * 0.3;
+      const cy = (100 + Math.cos(time * 0.2 + i * 2) * 80) - camY * 0.3;
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 200);
+      grad.addColorStop(0, 'rgba(80, 180, 255, 0.5)');
+      grad.addColorStop(0.5, 'rgba(40, 120, 200, 0.2)');
+      grad.addColorStop(1, 'transparent');
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - 200, cy - 200, 400, 400);
+    }
+    ctx.restore();
+
+    // ---- Fog of war: determine visible rooms ----
+    const visibleRooms = getVisibleRooms(localPlayer.currentRoom);
+
+    // ---- Draw rooms ----
+    STATION_ROOMS.forEach(room => {
+      const rx = room.position.x - camX;
+      const ry = room.position.y - camY;
+      const rw = room.width;
+      const rh = room.height;
+
+      // Skip rooms completely off screen
+      if (rx + rw < -50 || rx > W + 50 || ry + rh < -50 || ry > H + 50) return;
+
+      const isVisible = visibleRooms.has(room.id);
+
+      ctx.save();
+
+      // Floor
+      ctx.fillStyle = room.floorColor;
+      ctx.fillRect(rx, ry, rw, rh);
+
+      // Floor caustics (only for visible rooms)
+      if (isVisible) {
+        ctx.save();
+        ctx.globalAlpha = 0.03;
+        for (let cx = 0; cx < rw; cx += 60) {
+          for (let cy = 0; cy < rh; cy += 60) {
+            const offsetX = Math.sin(time * 0.8 + cx * 0.05 + cy * 0.03) * 10;
+            const offsetY = Math.cos(time * 0.6 + cx * 0.03 + cy * 0.05) * 10;
+            ctx.fillStyle = 'rgba(80, 200, 255, 0.4)';
+            ctx.beginPath();
+            ctx.arc(rx + cx + offsetX + 30, ry + cy + offsetY + 30, 15 + Math.sin(time + cx) * 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Walls
+      ctx.strokeStyle = room.wallColor;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(rx, ry, rw, rh);
+
+      // Accent strip along bottom wall
+      ctx.fillStyle = room.accentColor;
+      ctx.globalAlpha = 0.4;
+      ctx.fillRect(rx, ry + rh - 4, rw, 4);
+      ctx.globalAlpha = 1;
+
+      // Room name label
+      ctx.fillStyle = isVisible ? 'rgba(200, 230, 255, 0.5)' : 'rgba(100, 120, 140, 0.3)';
+      ctx.font = '11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(room.name, rx + rw / 2, ry + 18);
+
+      // Dark room overlay
+      if (room.isDark && isVisible) {
+        ctx.fillStyle = 'rgba(0, 0, 10, 0.25)';
+        ctx.fillRect(rx, ry, rw, rh);
+      }
+
+      // Draw objects (only if visible)
+      if (isVisible) {
+        room.objects.forEach(obj => {
+          drawRoomObject(ctx, obj, camX, camY, time);
+        });
+
+        // Task markers
+        room.taskPositions.forEach((taskPos) => {
+          const tx = taskPos.x - camX;
+          const ty = taskPos.y - camY;
+
+          // Check if this is a task for the local player
+          const isLocalTask = localPlayer.tasks.some(t =>
+            t.position.x === taskPos.x && t.position.y === taskPos.y && !t.completed
+          );
+
+          if (isLocalTask) {
+            // Glowing task indicator
+            ctx.save();
+            ctx.globalAlpha = 0.2 + Math.sin(time * 3) * 0.1;
+            const glowGrad = ctx.createRadialGradient(tx, ty, 0, tx, ty, 25);
+            glowGrad.addColorStop(0, 'rgba(0, 255, 200, 0.6)');
+            glowGrad.addColorStop(0.5, 'rgba(0, 200, 150, 0.2)');
+            glowGrad.addColorStop(1, 'transparent');
+            ctx.fillStyle = glowGrad;
+            ctx.fillRect(tx - 25, ty - 25, 50, 50);
+            ctx.restore();
+
+            // Task diamond icon
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.rotate(Math.PI / 4 + Math.sin(time * 2) * 0.1);
+            ctx.fillStyle = 'rgba(0, 255, 200, 0.7)';
+            ctx.fillRect(-5, -5, 10, 10);
+            ctx.strokeStyle = 'rgba(0, 255, 200, 0.9)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(-5, -5, 10, 10);
+            ctx.restore();
+          } else {
+            // Generic task spot
+            ctx.save();
+            ctx.globalAlpha = 0.15;
+            ctx.beginPath();
+            ctx.arc(tx, ty, 8, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(100, 150, 200, 0.3)';
+            ctx.fill();
+            ctx.restore();
+          }
+        });
+
+        // Vent shaft indicator
+        if (room.ventShaft) {
+          const vx = room.ventShaft.x - camX;
+          const vy = room.ventShaft.y - camY;
+
+          // Dark circle
+          ctx.beginPath();
+          ctx.arc(vx, vy, 16, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(20, 10, 10, 0.8)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(80, 60, 40, 0.6)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Grate pattern
+          ctx.strokeStyle = 'rgba(60, 50, 40, 0.5)';
+          ctx.lineWidth = 1;
+          for (let i = -10; i <= 10; i += 5) {
+            ctx.beginPath();
+            ctx.moveTo(vx + i, vy - 12);
+            ctx.lineTo(vx + i, vy + 12);
+            ctx.stroke();
+          }
+
+          // Arrow if thrall
+          if (localPlayer.role === 'thrall') {
+            const nearVent = distance(localPlayer.position, room.ventShaft) < VENT_RANGE;
+            if (nearVent) {
+              ctx.save();
+              ctx.globalAlpha = 0.5 + Math.sin(time * 4) * 0.3;
+              ctx.fillStyle = '#ef4444';
+              ctx.font = 'bold 14px monospace';
+              ctx.textAlign = 'center';
+              ctx.fillText('▼', vx, vy - 20);
+              ctx.restore();
+            }
+          }
+        }
+
+        // Emergency button
+        if (room.hasEmergencyButton) {
+          const bx = rx + rw / 2;
+          const by = ry + rh / 2 + 40;
+
+          // Button base
+          ctx.beginPath();
+          ctx.arc(bx, by, 12, 0, Math.PI * 2);
+          ctx.fillStyle = '#7f1d1d';
+          ctx.fill();
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Pulsing glow
+          ctx.save();
+          ctx.globalAlpha = 0.3 + Math.sin(time * 3) * 0.15;
+          const btnGlow = ctx.createRadialGradient(bx, by, 0, bx, by, 25);
+          btnGlow.addColorStop(0, 'rgba(239, 68, 68, 0.5)');
+          btnGlow.addColorStop(1, 'transparent');
+          ctx.fillStyle = btnGlow;
+          ctx.fillRect(bx - 25, by - 25, 50, 50);
+          ctx.restore();
+
+          // Button text
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 7px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('ALERT', bx, by + 3);
+        }
+      }
+
+      // Fog of war overlay for non-visible rooms
+      if (!isVisible) {
+        ctx.fillStyle = 'rgba(0, 2, 10, 0.85)';
+        ctx.fillRect(rx, ry, rw, rh);
+
+        // Unknown room indicator
+        ctx.fillStyle = 'rgba(40, 60, 80, 0.3)';
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('???', rx + rw / 2, ry + rh / 2);
+      }
+
+      // Connection doors
+      room.connections.forEach(conn => {
+        const dx = conn.fromPosition.x - camX;
+        const dy = conn.fromPosition.y - camY;
+
+        ctx.fillStyle = conn.type === 'door' ? 'rgba(200, 180, 100, 0.3)' : 'rgba(80, 100, 120, 0.3)';
+        ctx.fillRect(dx - 12, dy - 4, 24, 8);
+
+        if (conn.locked) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(dx - 12, dy - 4, 24, 8);
+        }
+      });
+
+      ctx.restore();
+    });
+
+    // ---- Draw dead bodies ----
+    state.deadBodies.forEach(body => {
+      const bodyRoom = STATION_ROOMS.find(r => r.id === body.room);
+      if (!bodyRoom) return;
+
+      // Only render if in visible room
+      if (!visibleRooms.has(body.room)) return;
+
+      const bx = body.position.x - camX;
+      const by = body.position.y - camY;
+
+      // Body silhouette
+      ctx.save();
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 12, 8, Math.PI / 4, 0, Math.PI * 2);
+      ctx.fillStyle = body.color;
+      ctx.fill();
+
+      // X mark
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx - 8, by - 8);
+      ctx.lineTo(bx + 8, by + 8);
+      ctx.moveTo(bx + 8, by - 8);
+      ctx.lineTo(bx - 8, by + 8);
+      ctx.stroke();
+
+      // Discovery glow
+      if (!body.discovered) {
+        ctx.globalAlpha = 0.2 + Math.sin(time * 2) * 0.1;
+        const bodyGlow = ctx.createRadialGradient(bx, by, 0, bx, by, 30);
+        bodyGlow.addColorStop(0, 'rgba(239, 68, 68, 0.4)');
+        bodyGlow.addColorStop(1, 'transparent');
+        ctx.fillStyle = bodyGlow;
+        ctx.fillRect(bx - 30, by - 30, 60, 60);
+      }
+      ctx.restore();
+    });
+
+    // ---- Draw players ----
+    state.players.forEach(player => {
+      // Skip dead/ejected players
+      if (player.state !== 'alive') return;
+      // Skip invisible players (in vents) unless they're the local player
+      if (!player.visible && player.id !== state.localPlayerId) return;
+      // Skip players in non-visible rooms (fog of war)
+      if (!visibleRooms.has(player.currentRoom) && player.id !== state.localPlayerId) return;
+
+      const px = player.position.x - camX;
+      const py = player.position.y - camY;
+
+      // Skip if off screen
+      if (px < -50 || px > W + 50 || py < -50 || py > H + 50) return;
+
+      const isLocal = player.id === state.localPlayerId;
+
+      ctx.save();
+
+      // Local player pulsing outline
+      if (isLocal) {
+        ctx.beginPath();
+        ctx.arc(px, py, PLAYER_RADIUS + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.2 + Math.sin(time * 3) * 0.1})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Player body circle
+      ctx.beginPath();
+      ctx.arc(px, py, PLAYER_RADIUS, 0, Math.PI * 2);
+
+      // Fill with player color (brighter for local)
+      if (isLocal) {
+        ctx.fillStyle = player.colorHex;
+        ctx.shadowColor = player.colorHex;
+        ctx.shadowBlur = 10;
+      } else {
+        ctx.fillStyle = player.colorHex + 'cc';
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Border
+      ctx.strokeStyle = isLocal ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = isLocal ? 2.5 : 1.5;
+      ctx.stroke();
+
+      // Direction indicator triangle
+      const triPoints = getDirectionTriangle(px, py, player.direction, PLAYER_RADIUS + 2);
+      ctx.beginPath();
+      ctx.moveTo(triPoints[0][0], triPoints[0][1]);
+      ctx.lineTo(triPoints[1][0], triPoints[1][1]);
+      ctx.lineTo(triPoints[2][0], triPoints[2][1]);
+      ctx.closePath();
+      ctx.fillStyle = isLocal ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.35)';
+      ctx.fill();
+
+      // Name label
+      ctx.fillStyle = isLocal ? 'rgba(255,255,255,0.95)' : 'rgba(200,220,255,0.75)';
+      ctx.font = `${isLocal ? 'bold ' : ''}11px monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(player.name.split('.').pop()?.trim() || player.name, px, py - PLAYER_RADIUS - 8);
+
+      // Thrall indicator (only for local player if they're thrall)
+      if (isLocal && player.role === 'thrall') {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.5)';
+        ctx.font = '8px monospace';
+        ctx.fillText('THRALL', px, py + PLAYER_RADIUS + 14);
+      }
+
+      ctx.restore();
+    });
+
+    // ---- Atmospheric particles (bubbles & debris) ----
+    // Update and draw bubbles
+    bubblesRef.current.forEach(b => {
+      b.life += dt;
+      if (b.life > b.maxLife) {
+        b.x = camX + Math.random() * W;
+        b.y = camY + H + 10;
+        b.life = 0;
+        b.maxLife = 5 + Math.random() * 10;
+      }
+
+      b.y -= b.speed * dt;
+      b.x += b.drift * dt + Math.sin(time * 2 + b.x * 0.01) * 0.3;
+
+      const bx = b.x - camX;
+      const by = b.y - camY;
+
+      if (bx < -20 || bx > W + 20 || by < -20 || by > H + 20) return;
+
+      ctx.save();
+      ctx.globalAlpha = b.opacity * Math.min(1, (b.maxLife - b.life) / 2);
+      ctx.beginPath();
+      ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+      ctx.strokeStyle = '#4488cc';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      // Highlight
+      ctx.beginPath();
+      ctx.arc(bx - b.r * 0.3, by - b.r * 0.3, b.r * 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(200, 230, 255, 0.4)';
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Update and draw debris
+    debrisRef.current.forEach(d => {
+      d.life += dt;
+      if (d.life > d.maxLife) {
+        d.x = camX + Math.random() * W;
+        d.y = camY + Math.random() * H;
+        d.life = 0;
+        d.maxLife = 10 + Math.random() * 15;
+      }
+
+      d.x += d.driftX * dt;
+      d.y += d.driftY * dt;
+      d.angle += d.rotSpeed * dt;
+
+      const dx = d.x - camX;
+      const dy = d.y - camY;
+
+      if (dx < -20 || dx > W + 20 || dy < -20 || dy > H + 20) return;
+
+      ctx.save();
+      ctx.globalAlpha = d.opacity * Math.min(1, (d.maxLife - d.life) / 3);
+      ctx.translate(dx, dy);
+      ctx.rotate(d.angle);
+      ctx.fillStyle = 'rgba(120, 140, 160, 0.5)';
+      ctx.fillRect(-d.size / 2, -d.size / 2, d.size, d.size * 0.6);
+      ctx.restore();
+    });
+
+    // ---- Screen edge distortion (vignette) ----
+    const vignetteGrad = ctx.createRadialGradient(W / 2, H / 2, W * 0.3, W / 2, H / 2, W * 0.7);
+    vignetteGrad.addColorStop(0, 'transparent');
+    vignetteGrad.addColorStop(0.7, 'rgba(0, 5, 15, 0.3)');
+    vignetteGrad.addColorStop(1, 'rgba(0, 2, 10, 0.7)');
+    ctx.fillStyle = vignetteGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // ---- Alert flash ----
+    if (state.alertFlash) {
+      ctx.save();
+      ctx.globalAlpha = 0.15;
+      ctx.fillStyle = state.alertFlash;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // ---- Sabotage warning flash ----
+    if (state.activeSabotage) {
+      ctx.save();
+      ctx.globalAlpha = 0.05 + Math.sin(time * 6) * 0.03;
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    ctx.restore(); // end shake transform
+  }, []);
+
+  // ---- Game loop ----
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Set initial camera to player position
+    const initialState = useGameStore.getState();
+    const localPlayer = initialState.players.find(p => p.id === initialState.localPlayerId);
+    if (localPlayer) {
+      cameraRef.current.x = localPlayer.position.x - (canvas.width || window.innerWidth) / 2;
+      cameraRef.current.y = localPlayer.position.y - (canvas.height || window.innerHeight) / 2;
+    }
+
+    const gameLoop = (timestamp: number) => {
+      const dt = Math.min((timestamp - lastTimeRef.current) / 1000, 0.05); // cap dt
+      lastTimeRef.current = timestamp;
+      timeRef.current += dt;
+
+      // Resize canvas if needed
+      if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      const state = useGameStore.getState();
+
+      // Only update game if playing
+      if (state.phase === 'playing' && !state.miniGame.isActive) {
+        // Handle WASD movement for local player
+        const localPlayer = state.players.find(p => p.id === state.localPlayerId);
+        if (localPlayer && localPlayer.state === 'alive') {
+          const keys = keysRef.current;
+          let dx = 0;
+          let dy = 0;
+
+          if (keys.has('w') || keys.has('arrowup')) dy -= 1;
+          if (keys.has('s') || keys.has('arrowdown')) dy += 1;
+          if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
+          if (keys.has('d') || keys.has('arrowright')) dx += 1;
+
+          // Normalize diagonal movement
+          if (dx !== 0 && dy !== 0) {
+            const norm = 1 / Math.sqrt(2);
+            dx *= norm;
+            dy *= norm;
+          }
+
+          if (dx !== 0 || dy !== 0) {
+            const newTarget = {
+              x: localPlayer.position.x + dx * MOVE_SPEED * dt,
+              y: localPlayer.position.y + dy * MOVE_SPEED * dt,
+            };
+
+            // Clamp to world bounds
+            newTarget.x = Math.max(20, Math.min(WORLD_WIDTH - 20, newTarget.x));
+            newTarget.y = Math.max(20, Math.min(WORLD_HEIGHT - 20, newTarget.y));
+
+            state.movePlayer(localPlayer.id, newTarget);
+          } else {
+            // Stop moving when no keys pressed
+            if (localPlayer.isMoving) {
+              state.movePlayer(localPlayer.id, { ...localPlayer.position });
+            }
+          }
+        }
+
+        // Update game state (AI movement, cooldowns, sabotage, etc.)
+        state.updateGame(dt);
+      }
+
+      // Render
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      render(ctx, state, dt);
+
+      animFrameRef.current = requestAnimationFrame(gameLoop);
+    };
+
+    lastTimeRef.current = performance.now();
+    animFrameRef.current = requestAnimationFrame(gameLoop);
+
+    return () => {
+      cancelAnimationFrame(animFrameRef.current);
+    };
+  }, [render]);
+
+  // ---- Derive HUD data from store (re-read on every render) ----
+  const state = useGameStore.getState();
+  const localPlayer = state.players.find(p => p.id === localPlayerId);
+  const playerRole = localPlayer?.role || 'researcher';
+  const playerState = localPlayer?.state || 'alive';
+  const playerName = localPlayer?.name || 'Unknown';
+  const playerColor = localPlayer?.colorHex || '#06b6d4';
+  const killCooldown = localPlayer?.killCooldown || 0;
+  const killCooldownMax = localPlayer?.killCooldownMax || 25;
+  const completedTasks = state.players
+    .filter(p => p.role === 'researcher')
+    .reduce((sum, p) => sum + p.tasks.filter(t => t.completed).length, 0);
+  const totalTasks = state.totalTaskCount;
+  const localTasks = localPlayer?.tasks || [];
+
+  // Proximity checks
+  const nearBody = localPlayer && playerState === 'alive'
+    ? state.deadBodies.find(b => distance(localPlayer.position, b.position) < INTERACTION_RANGE)
+    : undefined;
+  const nearTask = localPlayer && playerState === 'alive'
+    ? localTasks.find(t => !t.completed && distance(localPlayer.position, t.position) < INTERACTION_RANGE)
+    : undefined;
+  const nearEmergencyButton = localPlayer && playerState === 'alive' && (
+    localPlayer.currentRoom === 'central_hub' || localPlayer.currentRoom === 'command_center'
+  );
+  const nearVent = localPlayer && playerState === 'alive' && playerRole === 'thrall'
+    ? VENT_CONNECTIONS.find(v =>
+        (v.from === localPlayer.currentRoom && distance(localPlayer.position, v.fromPos) < VENT_RANGE) ||
+        (v.to === localPlayer.currentRoom && distance(localPlayer.position, v.toPos) < VENT_RANGE)
+      )
+    : undefined;
+  const nearVictim = localPlayer && playerState === 'alive' && playerRole === 'thrall' && killCooldown <= 0
+    ? state.players.find(p =>
+        p.id !== localPlayer.id &&
+        p.state === 'alive' &&
+        p.visible &&
+        distance(localPlayer.position, p.position) < KILL_RANGE
+      )
+    : undefined;
+
+  // ---- Mini-map data ----
+  const minimapW = WORLD_WIDTH * MINIMAP_SCALE;
+  const minimapH = WORLD_HEIGHT * MINIMAP_SCALE;
+  const playerMapX = localPlayer ? (localPlayer.position.x / WORLD_WIDTH) * minimapW : 0;
+  const playerMapY = localPlayer ? (localPlayer.position.y / WORLD_HEIGHT) * minimapH : 0;
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-[#050510]">
-      {/* Canvas */}
+    <div className="relative w-full h-screen overflow-hidden select-none">
       <canvas
         ref={canvasRef}
         className="absolute inset-0 w-full h-full"
-        style={{ cursor: 'crosshair' }}
+        style={{ imageRendering: 'auto' }}
       />
 
-      {/* ---- HUD ---- */}
-      {hudVisible && !showGameOver && !showVictory && (
-        <div className="absolute inset-0 pointer-events-none">
-          {/* Top bar */}
-          <div className="flex justify-between items-start p-3 pointer-events-auto">
-            {/* Left: Health & Infection */}
-            <div className="flex flex-col gap-1.5 min-w-[180px]">
-              {/* Health */}
-              <div className="flex items-center gap-2">
-                <span className="text-red-400 text-xs font-bold w-8">HP</span>
-                <div className="flex-1 h-3 bg-gray-900/80 rounded-sm overflow-hidden border border-gray-700/50">
+      {/* ===== HUD OVERLAY ===== */}
+      <div className="absolute inset-0 pointer-events-none z-10">
+
+        {/* ---- Top-Left: Role Badge & Character Info ---- */}
+        <div className="absolute top-4 left-4 flex flex-col gap-2">
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-lg backdrop-blur-sm border"
+            style={{
+              background: playerRole === 'thrall'
+                ? 'rgba(127, 29, 29, 0.7)'
+                : 'rgba(6, 78, 59, 0.7)',
+              borderColor: playerRole === 'thrall'
+                ? 'rgba(239, 68, 68, 0.4)'
+                : 'rgba(16, 185, 129, 0.4)',
+            }}
+          >
+            <div
+              className="w-7 h-7 rounded-full border-2"
+              style={{
+                backgroundColor: playerColor,
+                borderColor: playerRole === 'thrall' ? '#ef4444' : '#10b981',
+              }}
+            />
+            <div>
+              <div className="text-xs font-bold text-white/90">{playerName}</div>
+              <div className="text-[10px] font-mono uppercase tracking-wider"
+                style={{ color: playerRole === 'thrall' ? '#fca5a5' : '#6ee7b7' }}>
+                {playerRole === 'thrall' ? '⬥ Thrall' : '⬥ Researcher'}
+              </div>
+            </div>
+          </div>
+
+          {/* Kill cooldown (Thrall only) */}
+          {playerRole === 'thrall' && (
+            <div className="px-3 py-1.5 rounded-lg backdrop-blur-sm border border-red-900/40 bg-red-950/60">
+              <div className="text-[10px] font-mono text-red-300/70 uppercase">Kill Cooldown</div>
+              <div className="flex items-center gap-2 mt-0.5">
+                <div className="w-20 h-1.5 rounded-full bg-red-950 overflow-hidden">
                   <div
-                    className="h-full transition-all duration-300"
+                    className="h-full rounded-full transition-all duration-200"
                     style={{
-                      width: `${(player.health / player.maxHealth) * 100}%`,
-                      backgroundColor: player.health > 50 ? '#22c55e' : player.health > 25 ? '#eab308' : '#ef4444',
+                      width: `${Math.max(0, (1 - killCooldown / killCooldownMax)) * 100}%`,
+                      backgroundColor: killCooldown <= 0 ? '#22c55e' : '#ef4444',
                     }}
                   />
                 </div>
-                <span className="text-xs text-gray-300 w-10 text-right">{Math.round(player.health)}</span>
-              </div>
-              {/* Infection */}
-              <div className="flex items-center gap-2">
-                <span className="text-green-400 text-xs font-bold w-8">INF</span>
-                <div className="flex-1 h-3 bg-gray-900/80 rounded-sm overflow-hidden border border-gray-700/50">
-                  <div
-                    className="h-full bg-green-600 transition-all duration-300"
-                    style={{ width: `${(player.infection / player.maxInfection) * 100}%` }}
-                  />
-                </div>
-                <span className="text-xs text-gray-300 w-10 text-right">{Math.round(player.infection)}</span>
-              </div>
-              {/* Stamina */}
-              <div className="flex items-center gap-2">
-                <span className="text-yellow-400 text-xs font-bold w-8">STA</span>
-                <div className="flex-1 h-2 bg-gray-900/80 rounded-sm overflow-hidden border border-gray-700/50">
-                  <div
-                    className="h-full bg-yellow-500 transition-all duration-300"
-                    style={{ width: `${(player.stamina / player.maxStamina) * 100}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Center: Night & Phase info */}
-            <div className="text-center">
-              <div className="text-xs text-gray-500 tracking-widest">NIGHT {night} / 7</div>
-              <div className={`text-lg font-bold tracking-wider ${
-                phase === 'night' ? 'text-red-400' : phase === 'day' ? 'text-yellow-400' : 'text-purple-400'
-              }`}>
-                {phase === 'day' ? `DAY — ${Math.ceil(dayTimer)}s` :
-                 phase === 'night' ? `NIGHT — ${Math.ceil(nightTimer)}s` :
-                 'TRANSITIONING...'}
-              </div>
-              {phase === 'night' && (
-                <div className="text-xs text-gray-400">
-                  Wave {currentWave}/{totalWaves}
-                </div>
-              )}
-            </div>
-
-            {/* Right: Weapon & Ammo */}
-            <div className="text-right min-w-[140px]">
-              <div className="text-xs text-gray-500 tracking-wider">WEAPON</div>
-              <div className="text-sm font-bold text-gray-200">{weapon?.name || 'NONE'}</div>
-              {weapon && weapon.category !== 'melee' && (
-                <div className="text-xs text-yellow-400">
-                  {weapon.currentAmmo === Infinity ? '∞' : weapon.currentAmmo} / {weapon.totalAmmo === Infinity ? '∞' : weapon.totalAmmo}
-                </div>
-              )}
-              {weapon?.type === 'katana' && weapon.durability !== undefined && (
-                <div className="text-xs text-orange-400">Dur: {weapon.durability}/{weapon.maxDurability}</div>
-              )}
-              <div className="text-[10px] text-gray-600 mt-1">[{player.weapons.map((_, i) => i + 1).join('] [')}]</div>
-            </div>
-          </div>
-
-          {/* Rule Warning */}
-          {ruleState.active && phase === 'night' && (
-            <div className="absolute top-20 left-1/2 -translate-x-1/2 text-center">
-              <div className={`px-4 py-2 border ${
-                ruleState.violated
-                  ? 'bg-red-900/50 border-red-600 text-red-300 animate-pulse'
-                  : breathingActive || phantomKnocking
-                    ? 'bg-yellow-900/50 border-yellow-600 text-yellow-300 animate-pulse'
-                    : 'bg-gray-900/50 border-gray-600 text-gray-300'
-              }`}>
-                <div className="text-xs tracking-widest">
-                  RULE: {ruleState.reversed ? '⚠ REVERSED — ' : ''}{RULE_DATA[ruleState.rule]?.name}
-                </div>
-                <div className="text-[10px] mt-0.5">{ruleState.description}</div>
+                <span className="text-[10px] font-mono text-red-200/60">
+                  {killCooldown > 0 ? `${Math.ceil(killCooldown)}s` : 'READY'}
+                </span>
               </div>
             </div>
           )}
-
-          {/* Breathing/Knocking active warning */}
-          {(breathingActive || phantomKnocking) && (
-            <div className="absolute top-36 left-1/2 -translate-x-1/2">
-              <div className="text-red-400 text-sm font-bold tracking-widest animate-pulse">
-                {breathingActive ? '⏸ IT BREATHES...' : '🌑 PHANTOM KNOCKING...'}
-              </div>
-            </div>
-          )}
-
-          {/* Event message */}
-          {eventMessageTimer > 0 && lastEventMessage && (
-            <div className="absolute bottom-32 left-1/2 -translate-x-1/2 text-center">
-              <div className="px-4 py-2 bg-gray-900/80 border border-gray-700/50 text-sm text-gray-200 max-w-md">
-                {lastEventMessage}
-              </div>
-            </div>
-          )}
-
-          {/* Interaction prompt */}
-          {interactionPrompt && (
-            <div className="absolute bottom-20 left-1/2 -translate-x-1/2">
-              <div className="px-3 py-1.5 bg-yellow-900/50 border border-yellow-600/50 text-yellow-200 text-sm">
-                {interactionPrompt}
-              </div>
-            </div>
-          )}
-
-          {/* Bottom bar: Quick items & controls */}
-          <div className="absolute bottom-3 left-3 right-3 flex justify-between items-end">
-            {/* Fragment tracker */}
-            <div className="flex gap-2">
-              {['ves', 'kara', 'nox'].map(frag => (
-                <div
-                  key={frag}
-                  className={`w-8 h-8 flex items-center justify-center text-xs font-bold border
-                    ${fragmentsFound.includes(frag)
-                      ? 'bg-purple-900/50 border-purple-500 text-purple-300'
-                      : 'bg-gray-900/50 border-gray-700 text-gray-600'
-                    }`}
-                >
-                  {frag.toUpperCase()}
-                </div>
-              ))}
-            </div>
-
-            {/* Flashlight & XP */}
-            <div className="flex items-center gap-3">
-              <div className={`text-xs ${player.flashlight ? 'text-yellow-400' : 'text-gray-600'}`}>
-                🔦 [F]
-              </div>
-              <div className="text-xs text-gray-400">
-                XP: {xp}
-              </div>
-            </div>
-
-            {/* Controls hint */}
-            <div className="text-[10px] text-gray-600 text-right">
-              <div>[I] Inventory  [C] Craft  [Q] Note</div>
-              <div>[E] Interact  [F] Light  [R] Reload</div>
-            </div>
-          </div>
         </div>
-      )}
 
-      {/* Night Transition Overlay */}
-      {phase === 'nightTransition' && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center z-20">
-          <div className="text-center">
-            <div className="text-4xl font-bold text-red-400 tracking-widest animate-pulse">
-              NIGHT {night} FALLS
+        {/* ---- Top-Right: Task Progress ---- */}
+        <div className="absolute top-4 right-4 w-56">
+          <div className="px-3 py-2 rounded-lg backdrop-blur-sm border border-cyan-900/40 bg-slate-950/70">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[10px] font-mono text-cyan-300/70 uppercase">Protocol Progress</span>
+              <span className="text-[10px] font-mono text-cyan-200/80">
+                {completedTasks}/{totalTasks}
+              </span>
             </div>
-            <div className="text-gray-400 mt-4 tracking-wider">
-              {ruleState.description || 'The darkness comes...'}
+            <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: totalTasks > 0 ? `${(completedTasks / totalTasks) * 100}%` : '0%',
+                  background: 'linear-gradient(90deg, #06b6d4, #22d3ee)',
+                }}
+              />
             </div>
-            <div className="text-gray-600 mt-2 text-sm">
-              {Math.ceil(transitionTimer)}s
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* TV Overlay */}
-      {showTV && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center z-30 pointer-events-auto" onClick={() => toggleTV()}>
-          <div className="bg-gray-950 border border-gray-700 p-6 max-w-lg w-full mx-4">
-            <div className="text-xs text-gray-500 tracking-widest mb-3">— APARTMENT 9 — EMERGENCY BROADCAST —</div>
-            <div className="space-y-3">
-              {tvMessages.map((msg, i) => (
-                <p key={i} className="text-green-400 text-sm font-mono leading-relaxed">{msg}</p>
-              ))}
-            </div>
-            <div className="text-gray-600 text-xs mt-4">[Click anywhere to close]</div>
-          </div>
-        </div>
-      )}
-
-      {/* Note Overlay */}
-      {showNote && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center z-30 pointer-events-auto" onClick={() => toggleNote()}>
-          <div className="bg-amber-950/90 border border-amber-800 p-6 max-w-md w-full mx-4 transform -rotate-1">
-            <div className="text-amber-300 text-xs tracking-widest mb-3">— THE NOTE —</div>
-            <div className="space-y-2">
-              {noteEntries.map((entry, i) => (
-                <p key={i} className="text-amber-100/80 text-sm font-mono">{entry}</p>
-              ))}
-            </div>
-            <div className="text-amber-800 text-xs mt-4">[Q or click to close]</div>
-          </div>
-        </div>
-      )}
-
-      {/* Inventory Overlay */}
-      {showInventory && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center z-30 pointer-events-auto">
-          <div className="bg-gray-950 border border-gray-700 p-6 max-w-2xl w-full mx-4 max-h-[80vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-gray-200 font-bold tracking-widest">INVENTORY</h3>
-              <button onClick={() => toggleInventory()} className="text-gray-500 hover:text-gray-300 text-sm">[I] Close</button>
-            </div>
-            {player.inventory.length === 0 ? (
-              <p className="text-gray-600 text-sm">Your backpack is empty.</p>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {player.inventory.map((item, i) => (
-                  <button
-                    key={i}
-                    onClick={() => {
-                      if (['bandage', 'painkillers', 'antiseptic', 'firstAidKit'].includes(item.type)) {
-                        useItem(item.type);
-                      }
-                    }}
-                    className="p-3 bg-gray-900/50 border border-gray-800 hover:border-gray-600 text-left transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: item.color }} />
-                      <span className="text-gray-200 text-sm">{item.name}</span>
-                      <span className="text-gray-500 text-xs ml-auto">x{item.quantity}</span>
-                    </div>
-                    <div className="text-gray-600 text-[10px] mt-1">{item.description}</div>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Weapons */}
-            <h4 className="text-gray-400 text-xs tracking-widest mt-6 mb-2">WEAPONS</h4>
-            <div className="space-y-1">
-              {player.weapons.map((w, i) => (
-                <div
-                  key={i}
-                  className={`p-2 border text-sm flex justify-between items-center ${
-                    i === player.currentWeaponIndex ? 'border-red-600/50 bg-red-900/20' : 'border-gray-800 bg-gray-900/30'
-                  }`}
-                >
-                  <span className="text-gray-200">{w.name}</span>
-                  <span className="text-gray-500 text-xs">
-                    {w.category === 'melee' ? '∞' : `${w.currentAmmo}/${w.totalAmmo}`}
+            {/* Task list */}
+            <div className="mt-2 max-h-32 overflow-y-auto custom-scrollbar">
+              {localTasks.map(task => (
+                <div key={task.id} className="flex items-center gap-1.5 py-0.5">
+                  <div className={`w-2 h-2 rounded-full ${task.completed ? 'bg-emerald-400' : 'bg-cyan-600'}`} />
+                  <span className={`text-[9px] font-mono leading-tight ${task.completed ? 'text-slate-500 line-through' : 'text-cyan-200/60'}`}>
+                    {task.description.length > 30 ? task.description.slice(0, 30) + '…' : task.description}
                   </span>
                 </div>
               ))}
             </div>
           </div>
         </div>
-      )}
 
-      {/* Crafting Overlay */}
-      {showCrafting && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center z-30 pointer-events-auto">
-          <div className="bg-gray-950 border border-gray-700 p-6 max-w-2xl w-full mx-4 max-h-[80vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-gray-200 font-bold tracking-widest">CRAFTING — WORKBENCH</h3>
-              <button onClick={() => toggleCrafting()} className="text-gray-500 hover:text-gray-300 text-sm">[C] Close</button>
+        {/* ---- Center: Sabotage Warning ---- */}
+        {state.activeSabotage && (
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse">
+            <div className="px-6 py-3 rounded-lg bg-red-950/90 border-2 border-red-500/60 text-center backdrop-blur-sm">
+              <div className="text-red-400 font-black text-lg uppercase tracking-wider">
+                ⚠ {state.activeSabotage.type === 'oxygen' ? 'OXYGEN DEPLETION' :
+                    state.activeSabotage.type === 'reactor' ? 'REACTOR MELTDOWN' : 'COMMS DISRUPTION'}
+              </div>
+              <div className="text-red-300/70 text-sm font-mono mt-1">
+                {Math.ceil(state.activeSabotage.timeRemaining)}s remaining
+              </div>
             </div>
-            <div className="space-y-2">
-              {CRAFTING_RECIPES.map((recipe) => {
-                const canCraft = recipe.ingredients.every(ing => {
-                  const item = player.inventory.find(i => i.type === ing.type);
-                  return item && item.quantity >= ing.quantity;
-                });
+          </div>
+        )}
+
+        {/* ---- Bottom-Center: Action Buttons (context-sensitive) ---- */}
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2">
+          <div className="flex gap-2 pointer-events-auto">
+            {/* Interact with task */}
+            {nearTask && playerState === 'alive' && (
+              <button
+                onClick={() => useGameStore.getState().interactTask(nearTask.id)}
+                className="px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider backdrop-blur-sm border
+                  bg-cyan-950/80 border-cyan-500/40 text-cyan-200 hover:bg-cyan-900/80 transition-colors"
+              >
+                <span className="text-cyan-400 mr-1">[E]</span> Complete Task
+              </button>
+            )}
+
+            {/* Report body */}
+            {nearBody && playerState === 'alive' && (
+              <button
+                onClick={() => useGameStore.getState().reportBody(localPlayerId, nearBody.playerId)}
+                className="px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider backdrop-blur-sm border
+                  bg-amber-950/80 border-amber-500/40 text-amber-200 hover:bg-amber-900/80 transition-colors"
+              >
+                <span className="text-amber-400 mr-1">[R]</span> Report Body
+              </button>
+            )}
+
+            {/* Emergency tribunal */}
+            {nearEmergencyButton && playerState === 'alive' && state.tribunalCallCooldown <= 0 && (
+              <button
+                onClick={() => useGameStore.getState().callTribunal(localPlayerId, 'emergency')}
+                className="px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider backdrop-blur-sm border
+                  bg-red-950/80 border-red-500/40 text-red-200 hover:bg-red-900/80 transition-colors"
+              >
+                <span className="text-red-400 mr-1">[Q]</span> Emergency Tribunal
+              </button>
+            )}
+
+            {/* Kill (Thrall) */}
+            {nearVictim && playerRole === 'thrall' && killCooldown <= 0 && (
+              <button
+                onClick={() => useGameStore.getState().killPlayer(localPlayerId, nearVictim.id)}
+                className="px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider backdrop-blur-sm border
+                  bg-red-950/80 border-red-600/50 text-red-100 hover:bg-red-800/80 transition-colors animate-pulse"
+              >
+                <span className="text-red-300 mr-1">[Space]</span> Kill {nearVictim.name.split('.').pop()?.trim()}
+              </button>
+            )}
+
+            {/* Use vent (Thrall) */}
+            {nearVent && playerRole === 'thrall' && (
+              <button
+                onClick={() => useGameStore.getState().useVent(localPlayerId)}
+                className="px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider backdrop-blur-sm border
+                  bg-purple-950/80 border-purple-500/40 text-purple-200 hover:bg-purple-900/80 transition-colors"
+              >
+                <span className="text-purple-400 mr-1">[V]</span> Use Vent
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* ---- Bottom-Left: Controls Hint ---- */}
+        <div className="absolute bottom-4 left-4">
+          <div className="px-3 py-2 rounded-lg backdrop-blur-sm border border-slate-800/50 bg-slate-950/60 max-w-xs">
+            <div className="text-[9px] font-mono text-slate-400/60 space-y-0.5">
+              <div><span className="text-cyan-400/70">WASD</span> Move</div>
+              <div><span className="text-cyan-400/70">E</span> Interact &nbsp; <span className="text-cyan-400/70">R</span> Report Body</div>
+              <div><span className="text-cyan-400/70">Q</span> Emergency &nbsp; <span className="text-cyan-400/70">Space</span> Kill{playerRole === 'thrall' ? '' : ' (N/A)'}</div>
+              <div><span className="text-cyan-400/70">V</span> Vent{playerRole === 'thrall' ? '' : ' (N/A)'}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* ---- Bottom-Right: Mini-map ---- */}
+        <div className="absolute bottom-4 right-4">
+          <div
+            className="rounded-lg border border-cyan-900/40 bg-slate-950/80 backdrop-blur-sm overflow-hidden"
+            style={{ width: minimapW + MINIMAP_PADDING * 2, height: minimapH + MINIMAP_PADDING * 2 }}
+          >
+            <svg
+              width={minimapW + MINIMAP_PADDING * 2}
+              height={minimapH + MINIMAP_PADDING * 2}
+              className="absolute inset-0"
+            >
+              {/* Room rectangles */}
+              {STATION_ROOMS.map(room => {
+                const visible = visibleRooms.has(room.id);
                 return (
-                  <button
-                    key={recipe.id}
-                    onClick={() => canCraft && useGameStore.getState().craftItem(recipe.id)}
-                    disabled={!canCraft}
-                    className={`w-full p-3 border text-left transition-colors ${
-                      canCraft ? 'border-gray-600 bg-gray-900/50 hover:bg-gray-800/50' : 'border-gray-800 bg-gray-900/20 opacity-50'
-                    }`}
-                  >
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-200 text-sm">{recipe.name}</span>
-                      <span className="text-gray-500 text-[10px]">{recipe.requiresWorkbench ? '🔧 Workbench' : '✋ Hand'}</span>
-                    </div>
-                    <div className="text-gray-500 text-xs mt-1">{recipe.description}</div>
-                    <div className="flex gap-2 mt-1.5 flex-wrap">
-                      {recipe.ingredients.map((ing, i) => {
-                        const has = player.inventory.find(it => it.type === ing.type);
-                        const hasEnough = has && has.quantity >= ing.quantity;
-                        return (
-                          <span key={i} className={`text-[10px] ${hasEnough ? 'text-green-400' : 'text-red-400'}`}>
-                            {ITEM_DATA[ing.type]?.name || ing.type} x{ing.quantity}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </button>
+                  <rect
+                    key={room.id}
+                    x={MINIMAP_PADDING + (room.position.x / WORLD_WIDTH) * minimapW}
+                    y={MINIMAP_PADDING + (room.position.y / WORLD_HEIGHT) * minimapH}
+                    width={(room.width / WORLD_WIDTH) * minimapW}
+                    height={(room.height / WORLD_HEIGHT) * minimapH}
+                    fill={visible ? room.accentColor + '40' : 'rgba(30,40,50,0.5)'}
+                    stroke={visible ? room.accentColor + '80' : 'rgba(50,60,70,0.3)'}
+                    strokeWidth={0.8}
+                  />
                 );
               })}
+
+              {/* Player dot */}
+              {localPlayer && (
+                <circle
+                  cx={MINIMAP_PADDING + playerMapX}
+                  cy={MINIMAP_PADDING + playerMapY}
+                  r={3}
+                  fill={playerColor}
+                  stroke="white"
+                  strokeWidth={1}
+                />
+              )}
+
+              {/* Other visible players */}
+              {state.players
+                .filter(p => p.id !== localPlayerId && p.state === 'alive' && p.visible && visibleRooms.has(p.currentRoom))
+                .map(p => (
+                  <circle
+                    key={p.id}
+                    cx={MINIMAP_PADDING + (p.position.x / WORLD_WIDTH) * minimapW}
+                    cy={MINIMAP_PADDING + (p.position.y / WORLD_HEIGHT) * minimapH}
+                    r={2}
+                    fill={p.colorHex + 'aa'}
+                    stroke={p.colorHex}
+                    strokeWidth={0.5}
+                  />
+                ))}
+
+              {/* Dead bodies on minimap */}
+              {state.deadBodies
+                .filter(b => visibleRooms.has(b.room))
+                .map(b => (
+                  <g key={b.playerId}>
+                    <line
+                      x1={MINIMAP_PADDING + (b.position.x / WORLD_WIDTH) * minimapW - 2}
+                      y1={MINIMAP_PADDING + (b.position.y / WORLD_HEIGHT) * minimapH - 2}
+                      x2={MINIMAP_PADDING + (b.position.x / WORLD_WIDTH) * minimapW + 2}
+                      y2={MINIMAP_PADDING + (b.position.y / WORLD_HEIGHT) * minimapH + 2}
+                      stroke="#ef4444"
+                      strokeWidth={1.5}
+                    />
+                    <line
+                      x1={MINIMAP_PADDING + (b.position.x / WORLD_WIDTH) * minimapW + 2}
+                      y1={MINIMAP_PADDING + (b.position.y / WORLD_HEIGHT) * minimapH - 2}
+                      x2={MINIMAP_PADDING + (b.position.x / WORLD_WIDTH) * minimapW - 2}
+                      y2={MINIMAP_PADDING + (b.position.y / WORLD_HEIGHT) * minimapH + 2}
+                      stroke="#ef4444"
+                      strokeWidth={1.5}
+                    />
+                  </g>
+                ))}
+            </svg>
+          </div>
+        </div>
+
+        {/* ---- Game Over / Victory Overlay ---- */}
+        {(screen === 'gameOver' || screen === 'victory') && state.gameResult && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm z-50">
+            <div className="text-center p-8 rounded-xl border max-w-md"
+              style={{
+                background: state.gameResult.winner === 'researchers'
+                  ? 'rgba(6, 78, 59, 0.8)'
+                  : 'rgba(127, 29, 29, 0.8)',
+                borderColor: state.gameResult.winner === 'researchers'
+                  ? 'rgba(16, 185, 129, 0.4)'
+                  : 'rgba(239, 68, 68, 0.4)',
+              }}>
+              <h2 className="text-3xl font-black text-white mb-2 uppercase tracking-wider">
+                {state.gameResult.winner === 'researchers' ? '🔬 Researchers Win!' : '🦑 Thralls Win!'}
+              </h2>
+              <p className="text-white/70 text-sm mb-4">{state.gameResult.reason}</p>
+              <div className="text-white/50 text-xs font-mono space-y-1">
+                <div>Tasks: {state.gameResult.stats.tasksCompleted}/{state.gameResult.stats.totalTasks}</div>
+                <div>Time: {Math.floor(state.gameResult.stats.timeElapsed / 60)}m {Math.floor(state.gameResult.stats.timeElapsed % 60)}s</div>
+                <div>You {state.gameResult.playerSurvived ? 'survived' : 'were eliminated'}</div>
+              </div>
+              <button
+                className="mt-6 px-6 py-2 rounded-lg font-bold text-sm uppercase tracking-wider pointer-events-auto
+                  bg-cyan-900/60 border border-cyan-500/40 text-cyan-200 hover:bg-cyan-800/60 transition-colors"
+                onClick={() => useGameStore.getState().setScreen('menu')}
+              >
+                Return to Surface
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Game Over */}
-      {showGameOver && (
-        <div className="absolute inset-0 bg-black/90 flex items-center justify-center z-40 pointer-events-auto">
-          <div className="text-center">
-            <div className="text-6xl font-bold text-red-600 tracking-widest mb-4">YOU DIED</div>
-            <div className="text-gray-400 mb-2">The Note claims another name.</div>
-            <div className="text-gray-500 text-sm mb-6">
-              Survived {night - 1} night{night - 1 !== 1 ? 's' : ''} · {xp} XP earned
-            </div>
-            <button
-              onClick={() => restartGame()}
-              className="px-8 py-3 bg-red-900/40 border border-red-600/60 text-red-200 tracking-widest
-                hover:bg-red-900/60 transition-all"
-            >
-              TRY AGAIN
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Victory */}
-      {showVictory && (
-        <div className="absolute inset-0 bg-black/90 flex items-center justify-center z-40 pointer-events-auto">
-          <div className="text-center max-w-md mx-4">
-            {useGameStore.getState().trueNameKnown ? (
-              <>
-                <div className="text-5xl font-bold text-purple-400 tracking-widest mb-4">VESKARANOX</div>
-                <div className="text-gray-300 mb-4">
-                  You spoke the Giant&apos;s true name. The Note crumbles. The rain stops for the first time in 47 days.
-                </div>
-                <div className="text-purple-400 text-sm mb-2">✦ TRUE ENDING ACHIEVED ✦</div>
-              </>
-            ) : (
-              <>
-                <div className="text-4xl font-bold text-yellow-400 tracking-widest mb-4">YOU SURVIVED</div>
-                <div className="text-gray-400 mb-4">
-                  You endured 7 nights, but the Giant still writes. The truth remains undiscovered.
-                </div>
-                <div className="text-yellow-600 text-sm mb-2">◇ NORMAL ENDING ◇</div>
-              </>
-            )}
-            <div className="text-gray-500 text-sm mb-6">{xp} XP · {fragmentsFound.length}/3 fragments</div>
-            <button
-              onClick={() => restartGame()}
-              className="px-8 py-3 bg-purple-900/40 border border-purple-600/60 text-purple-200 tracking-widest
-                hover:bg-purple-900/60 transition-all"
-            >
-              PLAY AGAIN
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Custom scrollbar styles */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: rgba(0, 200, 255, 0.2);
+          border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: rgba(0, 200, 255, 0.4);
+        }
+      `}} />
     </div>
   );
 }
