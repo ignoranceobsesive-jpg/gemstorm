@@ -120,7 +120,7 @@
     @apply bg-background text-foreground;
     margin: 0;
     overflow: hidden;
-    background: #020818;
+    background: #050510;
   }
 }
 
@@ -177,6 +177,76 @@ canvas {
 
 .animate-float {
   animation: float 3s ease-in-out infinite;
+}
+
+/* Title screen animations */
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
+@keyframes title-glow {
+  0%, 100% {
+    filter: drop-shadow(0 0 30px rgba(168,85,247,0.4)) drop-shadow(0 0 60px rgba(249,115,22,0.2));
+  }
+  50% {
+    filter: drop-shadow(0 0 50px rgba(168,85,247,0.6)) drop-shadow(0 0 100px rgba(249,115,22,0.35));
+  }
+}
+
+@keyframes subtle-drift {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes nebula-pulse {
+  0%, 100% { opacity: 0.06; }
+  50% { opacity: 0.1; }
+}
+
+.animate-title-glow {
+  animation: title-glow 4s ease-in-out infinite;
+}
+
+.animate-subtle-drift {
+  animation: subtle-drift 6s ease-in-out infinite;
+}
+
+.animate-nebula-pulse {
+  animation: nebula-pulse 8s ease-in-out infinite;
+}
+
+/* Victory screen animations */
+@keyframes confettiFall {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg);
+    opacity: 1;
+  }
+  25% {
+    transform: translateY(25vh) translateX(var(--drift, 0px)) rotate(90deg);
+  }
+  50% {
+    transform: translateY(50vh) translateX(calc(var(--drift, 0px) * -0.5)) rotate(180deg);
+    opacity: 0.8;
+  }
+  75% {
+    transform: translateY(75vh) translateX(var(--drift, 0px)) rotate(270deg);
+  }
+  100% {
+    transform: translateY(105vh) translateX(calc(var(--drift, 0px) * 0.3)) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes twinkle {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0.7;
+    transform: scale(1.2);
+  }
 }
 
 /* Range slider styling */

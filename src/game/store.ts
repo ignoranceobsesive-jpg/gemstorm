@@ -1,1114 +1,1460 @@
-// ============================================================
-// ABYSS PROTOCOL - Game State Store (Zustand)
-// ============================================================
+// NEXUS RIFT - Game Store (Zustand)
+// The brain of the entire game - Enhanced with smarter AI and better game flow
 
 import { create } from 'zustand';
 import {
-  GameScreen, GamePhase, PlayerRole, PlayerState, RoomId,
-  Player, Position, ProtocolTask, DeadBody, ActiveSabotage,
-  TribunalState, ChatMessage, GameResult, MiniGameState,
-  Difficulty, SabotageType, CHARACTERS, DIFFICULTY_SETTINGS,
-  SABOTAGE_CONFIG,
+  FactionId,
+  FACTIONS,
+  GamePhase,
+  TurnPhase,
+  Player,
+  Tile,
+  LogEntry,
+  ActionType,
 } from './types';
 import {
-  STATION_ROOMS, WORLD_WIDTH, WORLD_HEIGHT, generateTasks,
-  getSpawnPositions, distance, getRoomAtPosition, VENT_CONNECTIONS,
-  CORRIDOR_WAYPOINTS, getRoomById,
-} from './station';
+  generateBoard,
+  getAdjacentTiles,
+  getTileAt,
+  canMoveBetween,
+  hexDistance,
+  generateShiftEvents,
+  ShiftEvent,
+} from './board';
 
-// ---- Store State ----
-interface GameState {
-  // Screen
-  screen: GameScreen;
-  
-  // Game Setup
-  difficulty: Difficulty;
-  playerCount: number;
-  chosenRole: PlayerRole;
-  
-  // Core Game
-  phase: GamePhase;
-  players: Player[];
-  localPlayerId: string;
-  deadBodies: DeadBody[];
-  activeSabotage: ActiveSabotage | null;
-  tribunal: TribunalState;
-  gameResult: GameResult | null;
-  
-  // Tasks
-  allTasks: Map<string, ProtocolTask[]>;
-  totalTaskCount: number;
-  completedTaskCount: number;
-  
-  // Time
-  gameTimer: number;
-  tribunalCallCooldown: number;
-  
-  // Mini Game
-  miniGame: MiniGameState;
-  
-  // Visual
-  camera: Position;
-  screenShake: number;
-  alertFlash: string | null;
-  
-  // Actions
-  setScreen: (screen: GameScreen) => void;
-  setDifficulty: (d: Difficulty) => void;
-  setPlayerCount: (c: number) => void;
-  setChosenRole: (r: PlayerRole) => void;
-  startGame: () => void;
-  updateGame: (dt: number) => void;
-  movePlayer: (playerId: string, target: Position) => void;
-  interactTask: (taskId: string) => void;
-  completeMiniGame: (success: boolean) => void;
-  closeMiniGame: () => void;
-  callTribunal: (callerId: string, reason: 'emergency' | 'body_report', bodyPlayerId?: string) => void;
-  castVote: (voterId: string, targetId: string | 'skip') => void;
-  reportBody: (reporterId: string, bodyPlayerId: string) => void;
-  killPlayer: (killerId: string, victimId: string) => void;
-  useVent: (playerId: string) => void;
-  sabotage: (type: SabotageType) => void;
-  fixSabotage: (progress: number) => void;
-  updateCamera: (target: Position) => void;
-  setMiniGameData: (data: Record<string, unknown>) => void;
+// === Balance Constants ===
+const STARTING_ENERGY = 5;
+const ENERGY_BASE_GAIN = 3;
+const ENERGY_CAP = 20;
+const ACTIONS_PER_TURN = 3;
+const VICTORY_POINTS_TO_WIN = 12;
+const CLAIM_OWNED_COST = 3; // Claiming an opponent's tile costs 3
+const CLAIM_UNOWNED_COST = 2; // Claiming unowned tile costs 2
+const DANGER_VP_THRESHOLD = 8; // Warning when opponent has this many VP
+
+// === Notification type for important events ===
+export interface Notification {
+  id: string;
+  message: string;
+  type: 'danger' | 'info' | 'success' | 'warning';
+  timestamp: number;
 }
 
-// ---- AI Chat Messages ----
-const AI_SUSPICION_MESSAGES = [
-  "I saw {name} near the body location!",
-  "{name} was acting really strange...",
-  "I think {name} is a Thrall. They were following me.",
-  "Where was {name} when this happened?",
-  "I was doing tasks in {room}, I'm clean.",
-  "I saw {name} vent near {room}!",
-  "Nobody trust {name}, they've been sneaking around.",
-  "I was with {name2} the whole time, we're clear.",
-  "We should skip, there's not enough evidence.",
-  "I think we need more info before voting.",
-  "{name} was nowhere near the body.",
-  "Can anyone vouch for {name}?",
-];
+// === Last action info for animations ===
+export interface LastActionInfo {
+  playerId: string;
+  action: ActionType;
+  targetTileId: string | null;
+  timestamp: number;
+}
 
-const AI_DEFENSE_MESSAGES = [
-  "I was doing tasks! Check the log!",
-  "That's not true, I was in {room}!",
-  "You're trying to frame me!",
-  "I saw {name} near the vent, not me!",
-  "Why would I kill and then report the body?",
-  "I've been completing protocols all game.",
-  "Vote me out and you'll see I'm clean.",
-];
+interface GameState {
+  // Game phase
+  phase: GamePhase;
+  turnPhase: TurnPhase;
 
-// ---- Create Store ----
-export const useGameStore = create<GameState>((set, get) => ({
-  // Initial State
-  screen: 'menu',
-  difficulty: 'normal',
-  playerCount: 8,
-  chosenRole: 'researcher',
-  phase: 'lobby',
+  // Players
+  players: Player[];
+  currentPlayerIndex: number;
+  turnNumber: number;
+
+  // Board
+  tiles: Tile[];
+  shiftEvents: ShiftEvent[];
+
+  // Selection
+  selectedTileId: string | null;
+  selectedAction: ActionType | null;
+  highlightedTileIds: string[];
+
+  // Log
+  log: LogEntry[];
+
+  // Setup
+  playerCount: number;
+  playerNames: string[];
+  playerFactions: (FactionId | null)[];
+
+  // Victory
+  winnerId: string | null;
+
+  // Game flow enhancements
+  lastAction: LastActionInfo | null;
+  isAnimating: boolean;
+  notifications: Notification[];
+  dangerWarning: string | null; // Set when an opponent has 8+ VP
+}
+
+interface GameActions {
+  // Setup
+  setPlayerCount: (count: number) => void;
+  setPlayerName: (index: number, name: string) => void;
+  setPlayerFaction: (index: number, faction: FactionId | null) => void;
+  startGame: () => void;
+
+  // Game flow
+  selectTile: (tileId: string | null) => void;
+  selectAction: (action: ActionType | null) => void;
+  executeAction: (targetTileId: string) => void;
+  endTurn: () => void;
+
+  // Navigation
+  goToTitle: () => void;
+  goToSetup: () => void;
+
+  // Notifications
+  _addNotification: (message: string, type: Notification['type']) => void;
+  _clearNotification: (id: string) => void;
+  _clearDangerWarning: () => void;
+
+  // Internal
+  _addLog: (playerName: string, factionEmoji: string, action: string, details: string) => void;
+  _checkVictory: () => void;
+  _processShiftPhase: () => void;
+  _advanceTurn: () => void;
+  _aiTurn: () => void;
+  _checkElimination: () => void;
+  _awardNexusVP: () => void;
+  _checkDangerWarning: () => void;
+  _setAnimating: (val: boolean) => void;
+}
+
+let logIdCounter = 0;
+let notifIdCounter = 0;
+
+// Helper: get action energy cost
+function getActionCost(action: ActionType, targetTile?: Tile | null): number {
+  if (action === 'move') return 1;
+  if (action === 'claim') {
+    // Claiming an opponent's owned tile costs more
+    if (targetTile && targetTile.owner !== null) return CLAIM_OWNED_COST;
+    return CLAIM_UNOWNED_COST;
+  }
+  if (action === 'fortify') return 2;
+  if (action === 'ability') return 3;
+  return 0;
+}
+
+// Helper: find the closest tile from a set to a given position
+function findClosestTile(tiles: Tile[], targetQ: number, targetR: number): Tile | null {
+  let closest: Tile | null = null;
+  let minDist = Infinity;
+  for (const t of tiles) {
+    const d = hexDistance({ q: t.q, r: t.r }, { q: targetQ, r: targetR });
+    if (d < minDist) {
+      minDist = d;
+      closest = t;
+    }
+  }
+  return closest;
+}
+
+// Helper: score a tile for AI decision-making (higher = more desirable)
+function scoreTileForAI(
+  tile: Tile,
+  aiFaction: FactionId,
+  aiTiles: Tile[],
+  allTiles: Tile[],
+  opponents: Player[],
+): number {
+  let score = 0;
+
+  // Nexus tiles are extremely valuable (2 VP each)
+  if (tile.hasNexus && tile.owner !== aiFaction) {
+    score += 50;
+    // Even more valuable if unclaimed
+    if (tile.owner === null) score += 20;
+    // Block opponents who are close to winning
+    for (const opp of opponents) {
+      if (opp.victoryPoints >= DANGER_VP_THRESHOLD) score += 15;
+    }
+  }
+
+  // Defend owned nexus tiles (fortify priority)
+  if (tile.hasNexus && tile.owner === aiFaction && tile.status !== 'fortified') {
+    score += 40;
+  }
+
+  // Tiles adjacent to nexus are strategically important
+  const adjToNexus = getAdjacentTiles(allTiles, tile.q, tile.r);
+  for (const adj of adjToNexus) {
+    if (adj.hasNexus && adj.owner !== aiFaction) {
+      score += 15; // Good staging ground
+    }
+  }
+
+  // Prefer tiles adjacent to our territory (for expansion)
+  const adjToOurs = adjToNexus.some(a => a.owner === aiFaction);
+  if (adjToOurs) score += 10;
+
+  // Forest tiles give energy bonus
+  if (tile.terrain === 'forest' && tile.owner !== aiFaction) score += 5;
+
+  // Penalize fortified enemy tiles (harder to capture)
+  if (tile.owner !== null && tile.owner !== aiFaction && tile.status === 'fortified') {
+    score -= 30;
+  }
+
+  // Penalize scorched tiles (can't move there)
+  if (tile.status === 'scorched') score -= 50;
+  if (tile.terrain === 'chasm') score -= 100;
+
+  return score;
+}
+
+export const useGameStore = create<GameState & GameActions>((set, get) => ({
+  // Initial state
+  phase: 'title',
+  turnPhase: 'energy',
   players: [],
-  localPlayerId: 'player_0',
-  deadBodies: [],
-  activeSabotage: null,
-  tribunal: {
-    isActive: false,
-    callerId: '',
-    callerReason: 'emergency',
-    discussionTime: 20,
-    votingTime: 15,
-    phase: 'discussion',
-    votes: new Map(),
-    ejectedPlayerId: null,
-    timer: 0,
-    chatMessages: [],
-  },
-  gameResult: null,
-  allTasks: new Map(),
-  totalTaskCount: 0,
-  completedTaskCount: 0,
-  gameTimer: 0,
-  tribunalCallCooldown: 0,
-  miniGame: {
-    isActive: false,
-    taskType: 'wire_connect',
-    taskId: '',
-    progress: 0,
-    completed: false,
-    failed: false,
-    data: {},
-  },
-  camera: { x: 0, y: 0 },
-  screenShake: 0,
-  alertFlash: null,
+  currentPlayerIndex: 0,
+  turnNumber: 1,
+  tiles: [],
+  shiftEvents: [],
+  selectedTileId: null,
+  selectedAction: null,
+  highlightedTileIds: [],
+  log: [],
+  playerCount: 2,
+  playerNames: ['Commander Alpha', 'Commander Beta', 'Commander Gamma', 'Commander Delta'],
+  playerFactions: [null, null, null, null],
+  winnerId: null,
+  lastAction: null,
+  isAnimating: false,
+  notifications: [],
+  dangerWarning: null,
 
-  // ---- Actions ----
-  setScreen: (screen) => set({ screen }),
-  setDifficulty: (d) => set({ difficulty: d }),
-  setPlayerCount: (c) => set({ playerCount: c }),
-  setChosenRole: (r) => set({ chosenRole: r }),
+  // === SETUP ===
+  setPlayerCount: (count) => set({ playerCount: count }),
+
+  setPlayerName: (index, name) => set(state => {
+    const names = [...state.playerNames];
+    names[index] = name;
+    return { playerNames: names };
+  }),
+
+  setPlayerFaction: (index, faction) => set(state => {
+    const factions = [...state.playerFactions];
+    factions[index] = faction;
+    return { playerFactions: factions };
+  }),
 
   startGame: () => {
     const state = get();
-    const settings = DIFFICULTY_SETTINGS[state.difficulty];
-    const count = state.playerCount;
-    const spawns = getSpawnPositions(count);
+    const tiles = generateBoard(5);
 
-    // Create players
+    // Assign factions if not selected
+    const availableFactions: FactionId[] = ['ember', 'frost', 'verdant', 'voidwalkers'];
+    const factions = state.playerFactions.map((f, i) => f || availableFactions[i % availableFactions.length]);
+
+    // Create players - Balance: starting energy is 5
     const players: Player[] = [];
-    for (let i = 0; i < count; i++) {
-      const char = CHARACTERS[i % CHARACTERS.length];
+    for (let i = 0; i < state.playerCount; i++) {
       players.push({
         id: `player_${i}`,
-        name: char.name,
-        color: char.color,
-        colorHex: char.colorHex,
-        specialty: char.specialty,
-        role: 'researcher',
-        state: 'alive',
-        position: { ...spawns[i] },
-        targetPosition: { ...spawns[i] },
-        speed: 120,
-        currentRoom: 'command_center',
-        tasks: [],
-        completedTasks: 0,
-        killCooldown: 0,
-        killCooldownMax: settings.killCooldown,
-        isMoving: false,
-        direction: 0,
-        visible: true,
-        lastSeenPosition: { ...spawns[i] },
-        lastSeenRoom: 'command_center',
-        suspicionScore: 0,
-        aiBehavior: i === 0 ? undefined : {
-          personality: (['cautious', 'aggressive', 'sneaky', 'social', 'wanderer'] as const)[i % 5],
-          currentTarget: null,
-          currentTaskIndex: 0,
-          idleTimer: Math.random() * 3,
-          moveTimer: 0,
-          killTimer: 0,
-          ventTimer: 0,
-          suspicionTimer: 0,
-          reportedBodies: [],
-          votedFor: new Map(),
-        },
+        name: state.playerNames[i] || `Player ${i + 1}`,
+        faction: factions[i],
+        energy: STARTING_ENERGY,
+        victoryPoints: 0,
+        isAI: i > 0, // First player is human, rest are AI
+        actionsRemaining: ACTIONS_PER_TURN,
+        eliminated: false,
       });
     }
 
-    // Assign roles
-    let thrallCount = settings.thrallCount;
-    const localPlayer = players[0];
-    if (state.chosenRole === 'thrall') {
-      localPlayer.role = 'thrall';
-      thrallCount--;
-    }
-    
-    // Assign remaining thrall roles to AI players
-    const aiIndices = state.chosenRole === 'thrall' 
-      ? Array.from({ length: count - 1 }, (_, i) => i + 1)
-      : Array.from({ length: count }, (_, i) => i);
-    
-    // Shuffle and pick
-    for (let i = aiIndices.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [aiIndices[i], aiIndices[j]] = [aiIndices[j], aiIndices[i]];
-    }
-    
-    for (let i = 0; i < thrallCount && i < aiIndices.length; i++) {
-      players[aiIndices[i]].role = 'thrall';
+    // Place each player on a starting tile (edge of the board)
+    const startPositions = [
+      { q: -3, r: 0 },
+      { q: 3, r: 0 },
+      { q: 0, r: -3 },
+      { q: 0, r: 3 },
+    ];
+
+    const updatedTiles = [...tiles];
+    for (let i = 0; i < players.length; i++) {
+      const pos = startPositions[i];
+      const tileIdx = updatedTiles.findIndex(t => t.q === pos.q && t.r === pos.r);
+      if (tileIdx !== -1) {
+        updatedTiles[tileIdx] = {
+          ...updatedTiles[tileIdx],
+          terrain: 'plains',
+          owner: players[i].faction,
+          status: 'normal',
+          statusTurns: 0,
+        };
+      }
     }
 
-    // Generate tasks
-    const allTasks = generateTasks(count, settings.taskCount);
-    let totalTasks = 0;
-    players.forEach((p) => {
-      const pTasks = allTasks.get(p.id) || [];
-      p.tasks = pTasks;
-      totalTasks += pTasks.length;
+    set({
+      phase: 'playing',
+      turnPhase: 'energy',
+      players,
+      tiles: updatedTiles,
+      currentPlayerIndex: 0,
+      turnNumber: 1,
+      selectedTileId: null,
+      selectedAction: null,
+      highlightedTileIds: [],
+      log: [{
+        id: `log_${logIdCounter++}`,
+        turn: 1,
+        playerName: 'System',
+        factionEmoji: '⚡',
+        action: 'Game Start',
+        details: 'The battlefield forms. Nexus Points pulse with energy. The war begins!',
+        timestamp: Date.now(),
+      }],
+      winnerId: null,
+      shiftEvents: [],
+      lastAction: null,
+      isAnimating: false,
+      notifications: [],
+      dangerWarning: null,
     });
-    // Thralls don't have real tasks but fake ones
-    players.filter(p => p.role === 'thrall').forEach(p => {
-      p.tasks = p.tasks.map(t => ({ ...t, description: '(Fake) ' + t.description }));
-    });
+  },
 
-    // Initialize camera to local player position
-    const camera = {
-      x: localPlayer.position.x - (typeof window !== 'undefined' ? window.innerWidth / 2 : 600),
-      y: localPlayer.position.y - (typeof window !== 'undefined' ? window.innerHeight / 2 : 400),
+  // === GAME FLOW ===
+  selectTile: (tileId) => set(state => {
+    if (!tileId) {
+      return { selectedTileId: null, highlightedTileIds: [] };
+    }
+
+    if (state.isAnimating) return state; // Prevent during animation
+
+    const tile = getTileAt(state.tiles, ...tileId.split('_').map(Number) as [number, number]);
+    if (!tile) return { selectedTileId: null, highlightedTileIds: [] };
+
+    // If an action is selected, show valid targets
+    if (state.selectedAction) {
+      const player = state.players[state.currentPlayerIndex];
+      const playerTiles = state.tiles.filter(t => t.owner === player.faction);
+
+      let highlighted: string[] = [];
+
+      if (state.selectedAction === 'move') {
+        const adjIds = new Set<string>();
+        for (const pt of playerTiles) {
+          const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+          for (const a of adj) {
+            if (canMoveBetween(pt, a) && a.owner !== player.faction) {
+              adjIds.add(a.id);
+            }
+          }
+        }
+        highlighted = Array.from(adjIds);
+      } else if (state.selectedAction === 'claim') {
+        const adjIds = new Set<string>();
+        for (const pt of playerTiles) {
+          const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+          for (const a of adj) {
+            if (a.owner === null || (a.owner !== player.faction && a.status !== 'fortified')) {
+              adjIds.add(a.id);
+            }
+          }
+        }
+        highlighted = Array.from(adjIds);
+      } else if (state.selectedAction === 'ability') {
+        if (player.faction === 'voidwalkers') {
+          highlighted = state.tiles
+            .filter(t => t.owner === null && t.terrain !== 'chasm' && t.status !== 'scorched')
+            .map(t => t.id);
+        } else {
+          const adjIds = new Set<string>();
+          for (const pt of playerTiles) {
+            const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+            for (const a of adj) {
+              if (a.terrain !== 'chasm') {
+                adjIds.add(a.id);
+              }
+            }
+          }
+          highlighted = Array.from(adjIds);
+        }
+      } else if (state.selectedAction === 'fortify') {
+        highlighted = playerTiles.map(t => t.id);
+      }
+
+      return { selectedTileId: tileId, highlightedTileIds: highlighted };
+    }
+
+    return { selectedTileId: tileId, highlightedTileIds: [] };
+  }),
+
+  selectAction: (action) => set(state => {
+    if (state.isAnimating) return state; // Prevent during animation
+
+    if (action === null) {
+      return { selectedAction: null, highlightedTileIds: [] };
+    }
+
+    if (action === 'endTurn') {
+      get().endTurn();
+      return { selectedAction: null, highlightedTileIds: [] };
+    }
+
+    const player = state.players[state.currentPlayerIndex];
+
+    // Check energy - use max possible cost for the action type
+    const maxCost = action === 'move' ? 1 : action === 'claim' ? CLAIM_OWNED_COST : action === 'fortify' ? 2 : 3;
+    if (player.energy < maxCost) {
+      return state; // Not enough energy
+    }
+
+    if (player.actionsRemaining <= 0) {
+      return state; // No actions left
+    }
+
+    // Auto-calculate highlights
+    const playerTiles = state.tiles.filter(t => t.owner === player.faction);
+    let highlighted: string[] = [];
+
+    if (action === 'move') {
+      const adjIds = new Set<string>();
+      for (const pt of playerTiles) {
+        const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+        for (const a of adj) {
+          if (canMoveBetween(pt, a) && a.owner !== player.faction) {
+            adjIds.add(a.id);
+          }
+        }
+      }
+      highlighted = Array.from(adjIds);
+    } else if (action === 'claim') {
+      const adjIds = new Set<string>();
+      for (const pt of playerTiles) {
+        const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+        for (const a of adj) {
+          if (a.owner === null || (a.owner !== player.faction && a.status !== 'fortified')) {
+            adjIds.add(a.id);
+          }
+        }
+      }
+      highlighted = Array.from(adjIds);
+    } else if (action === 'ability') {
+      if (player.faction === 'voidwalkers') {
+        highlighted = state.tiles
+          .filter(t => t.owner === null && t.terrain !== 'chasm' && t.status !== 'scorched')
+          .map(t => t.id);
+      } else {
+        const adjIds = new Set<string>();
+        for (const pt of playerTiles) {
+          const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+          for (const a of adj) {
+            if (a.terrain !== 'chasm') {
+              adjIds.add(a.id);
+            }
+          }
+        }
+        highlighted = Array.from(adjIds);
+      }
+    } else if (action === 'fortify') {
+      highlighted = playerTiles.map(t => t.id);
+    }
+
+    return { selectedAction: action, highlightedTileIds: highlighted };
+  }),
+
+  executeAction: (targetTileId) => {
+    const state = get();
+
+    if (state.isAnimating) return; // Prevent during animation
+
+    const player = state.players[state.currentPlayerIndex];
+    const action = state.selectedAction;
+
+    if (!action || !targetTileId) return;
+
+    const targetTile = state.tiles.find(t => t.id === targetTileId);
+    if (!targetTile) return;
+
+    // Check if target is valid
+    if (!state.highlightedTileIds.includes(targetTileId)) return;
+
+    // Dynamic cost: claiming an opponent's tile costs more
+    const actionCost = getActionCost(action, action === 'claim' ? targetTile : null);
+
+    if (player.energy < actionCost) return;
+    if (player.actionsRemaining <= 0) return;
+
+    const faction = FACTIONS.find(f => f.id === player.faction)!;
+    let updatedTiles = [...state.tiles];
+    let logAction = '';
+    let logDetails = '';
+
+    switch (action) {
+      case 'move': {
+        // Move to adjacent tile (claim it)
+        const tileIdx = updatedTiles.findIndex(t => t.id === targetTileId);
+        if (tileIdx !== -1) {
+          updatedTiles[tileIdx] = {
+            ...updatedTiles[tileIdx],
+            owner: player.faction,
+          };
+          logAction = 'Moved';
+          logDetails = `Expanded territory to (${targetTile.q}, ${targetTile.r})`;
+        }
+        break;
+      }
+      case 'claim': {
+        // Claim a tile - costs 3 if owned by opponent, 2 if unowned
+        const tileIdx = updatedTiles.findIndex(t => t.id === targetTileId);
+        if (tileIdx !== -1) {
+          const prevOwner = updatedTiles[tileIdx].owner;
+          updatedTiles[tileIdx] = {
+            ...updatedTiles[tileIdx],
+            owner: player.faction,
+            status: 'normal',
+            statusTurns: 0,
+          };
+          logAction = 'Claimed';
+          if (prevOwner) {
+            logDetails = `Conquered tile (${targetTile.q}, ${targetTile.r}) from ${prevOwner}! (3 energy)`;
+            // Notify about captured tile
+            get()._addNotification(
+              `${player.name} captured a tile from ${prevOwner}!`,
+              'danger'
+            );
+          } else {
+            logDetails = `Claimed unclaimed tile (${targetTile.q}, ${targetTile.r})`;
+          }
+          // Notify about nexus capture
+          if (updatedTiles[tileIdx].hasNexus) {
+            get()._addNotification(
+              `⚡ Nexus Point captured at (${targetTile.q}, ${targetTile.r})!`,
+              'success'
+            );
+          }
+        }
+        break;
+      }
+      case 'ability': {
+        switch (player.faction) {
+          case 'ember': {
+            // Scorch target tile - prioritize opponent nexus tiles
+            const tileIdx = updatedTiles.findIndex(t => t.id === targetTileId);
+            if (tileIdx !== -1) {
+              const wasNexus = updatedTiles[tileIdx].hasNexus;
+              updatedTiles[tileIdx] = {
+                ...updatedTiles[tileIdx],
+                status: 'scorched',
+                statusTurns: 2,
+                owner: null,
+              };
+              logAction = 'Scorched';
+              logDetails = `Set tile (${targetTile.q}, ${targetTile.r}) ablaze! Impassable for 2 turns.`;
+              if (wasNexus) {
+                get()._addNotification(
+                  `🔥 A Nexus Point has been scorched at (${targetTile.q}, ${targetTile.r})!`,
+                  'warning'
+                );
+              }
+            }
+            break;
+          }
+          case 'frost': {
+            // Freeze target tile
+            const tileIdx = updatedTiles.findIndex(t => t.id === targetTileId);
+            if (tileIdx !== -1) {
+              updatedTiles[tileIdx] = {
+                ...updatedTiles[tileIdx],
+                status: 'frozen',
+                statusTurns: 3,
+              };
+              logAction = 'Froze';
+              logDetails = `Froze tile (${targetTile.q}, ${targetTile.r}) in place for 3 turns.`;
+            }
+            break;
+          }
+          case 'verdant': {
+            // Overgrow - turn plains into forest
+            const tileIdx = updatedTiles.findIndex(t => t.id === targetTileId);
+            if (tileIdx !== -1) {
+              updatedTiles[tileIdx] = {
+                ...updatedTiles[tileIdx],
+                terrain: 'forest',
+                owner: player.faction,
+              };
+              logAction = 'Overgrew';
+              logDetails = `Forest spreads to (${targetTile.q}, ${targetTile.r})! +1 energy per turn.`;
+            }
+            break;
+          }
+          case 'voidwalkers': {
+            // Phase shift - teleport to any tile
+            const tileIdx = updatedTiles.findIndex(t => t.id === targetTileId);
+            if (tileIdx !== -1) {
+              updatedTiles[tileIdx] = {
+                ...updatedTiles[tileIdx],
+                owner: player.faction,
+              };
+              logAction = 'Phase Shifted';
+              logDetails = `Teleported to (${targetTile.q}, ${targetTile.r}) through the void!`;
+              if (updatedTiles[tileIdx].hasNexus) {
+                get()._addNotification(
+                  `👁️ Void Walker teleported to a Nexus Point!`,
+                  'warning'
+                );
+              }
+            }
+            break;
+          }
+        }
+        break;
+      }
+      case 'fortify': {
+        // Fortify owned tile
+        const tileIdx = updatedTiles.findIndex(t => t.id === targetTileId);
+        if (tileIdx !== -1) {
+          updatedTiles[tileIdx] = {
+            ...updatedTiles[tileIdx],
+            status: 'fortified',
+            statusTurns: 4,
+          };
+          logAction = 'Fortified';
+          logDetails = `Reinforced tile (${targetTile.q}, ${targetTile.r}). Cannot be claimed easily.`;
+          if (updatedTiles[tileIdx].hasNexus) {
+            logDetails += ' Nexus secured!';
+          }
+        }
+        break;
+      }
+    }
+
+    // Update player energy and actions
+    const updatedPlayers = [...state.players];
+    updatedPlayers[state.currentPlayerIndex] = {
+      ...player,
+      energy: player.energy - actionCost,
+      actionsRemaining: player.actionsRemaining - 1,
+    };
+
+    // Recalculate victory points
+    const nexusControlled = updatedTiles.filter(
+      t => t.hasNexus && t.owner === player.faction
+    ).length;
+    const totalTilesOwned = updatedTiles.filter(t => t.owner === player.faction).length;
+
+    updatedPlayers[state.currentPlayerIndex] = {
+      ...updatedPlayers[state.currentPlayerIndex],
+      victoryPoints: nexusControlled * 2 + Math.floor(totalTilesOwned / 5),
+    };
+
+    // Add log
+    get()._addLog(player.name, faction.emoji, logAction, logDetails);
+
+    // Set lastAction for animation tracking
+    const lastAction: LastActionInfo = {
+      playerId: player.id,
+      action,
+      targetTileId,
+      timestamp: Date.now(),
     };
 
     set({
-      screen: 'game',
-      phase: 'playing',
-      players,
-      allTasks,
-      totalTaskCount: totalTasks,
-      completedTaskCount: 0,
-      gameTimer: 0,
-      tribunalCallCooldown: 0,
-      deadBodies: [],
-      activeSabotage: null,
-      gameResult: null,
-      tribunal: {
-        isActive: false,
-        callerId: '',
-        callerReason: 'emergency',
-        discussionTime: settings.discussionTime,
-        votingTime: settings.votingTime,
-        phase: 'discussion',
-        votes: new Map(),
-        ejectedPlayerId: null,
-        timer: 0,
-        chatMessages: [],
-      },
-      miniGame: {
-        isActive: false,
-        taskType: 'wire_connect',
-        taskId: '',
-        progress: 0,
-        completed: false,
-        failed: false,
-        data: {},
-      },
-      camera,
-      screenShake: 0,
-      alertFlash: null,
+      tiles: updatedTiles,
+      players: updatedPlayers,
+      selectedTileId: targetTileId,
+      selectedAction: null,
+      highlightedTileIds: [],
+      lastAction,
     });
+
+    // Check victory
+    get()._checkVictory();
+
+    // Check danger warning
+    get()._checkDangerWarning();
   },
 
-  movePlayer: (playerId, target) => {
-    set(state => {
-      const players = state.players.map(p => {
-        if (p.id === playerId) {
-          return { ...p, targetPosition: target, isMoving: true };
-        }
-        return p;
-      });
-      return { players };
-    });
-  },
-
-  interactTask: (taskId) => {
+  endTurn: () => {
     const state = get();
-    const localPlayer = state.players.find(p => p.id === state.localPlayerId);
-    if (!localPlayer || localPlayer.state !== 'alive') return;
-    if (localPlayer.role === 'thrall') return; // Thralls can't do real tasks
-    
-    const task = localPlayer.tasks.find(t => t.id === taskId && !t.completed);
-    if (!task) return;
+    if (state.isAnimating) return;
 
-    // Check proximity
-    if (distance(localPlayer.position, task.position) > 60) return;
+    const player = state.players[state.currentPlayerIndex];
+    const faction = FACTIONS.find(f => f.id === player.faction)!;
 
-    // Start mini game
-    set({
-      miniGame: {
-        isActive: true,
-        taskType: task.type,
-        taskId: task.id,
-        progress: 0,
-        completed: false,
-        failed: false,
-        data: generateMiniGameData(task.type),
-      },
-    });
+    get()._addLog(player.name, faction.emoji, 'End Turn', `Ended turn ${state.turnNumber}.`);
+
+    // Process shift phase every 3 turns
+    if (state.turnNumber % 3 === 0) {
+      get()._processShiftPhase();
+    }
+
+    get()._advanceTurn();
   },
 
-  completeMiniGame: (success) => {
+  _addNotification: (message, type) => {
+    const notif: Notification = {
+      id: `notif_${notifIdCounter++}`,
+      message,
+      type,
+      timestamp: Date.now(),
+    };
+    set(state => ({
+      notifications: [...state.notifications.slice(-4), notif], // Keep max 5 notifications
+    }));
+
+    // Auto-clear after 5 seconds
+    setTimeout(() => {
+      get()._clearNotification(notif.id);
+    }, 5000);
+  },
+
+  _clearNotification: (id) => {
+    set(state => ({
+      notifications: state.notifications.filter(n => n.id !== id),
+    }));
+  },
+
+  _clearDangerWarning: () => set({ dangerWarning: null }),
+
+  _addLog: (playerName, factionEmoji, action, details) => {
+    set(state => ({
+      log: [
+        ...state.log,
+        {
+          id: `log_${logIdCounter++}`,
+          turn: state.turnNumber,
+          playerName,
+          factionEmoji,
+          action,
+          details,
+          timestamp: Date.now(),
+        },
+      ],
+    }));
+  },
+
+  _checkVictory: () => {
     const state = get();
-    if (!state.miniGame.isActive) return;
 
-    if (success) {
-      const players = state.players.map(p => {
-        if (p.id === state.localPlayerId) {
-          const tasks = p.tasks.map(t =>
-            t.id === state.miniGame.taskId ? { ...t, completed: true } : t
-          );
-          return { ...p, tasks, completedTasks: tasks.filter(t => t.completed).length };
-        }
-        return p;
-      });
-
-      // Count total completed tasks
-      let completedCount = 0;
-      players.filter(p => p.role === 'researcher').forEach(p => {
-        completedCount += p.tasks.filter(t => t.completed).length;
-      });
-
-      set({
-        players,
-        completedTaskCount: completedCount,
-        miniGame: { ...state.miniGame, completed: true, isActive: false },
-      });
-
-      // Check win condition
-      if (completedCount >= state.totalTaskCount) {
-        set({
-          screen: 'victory',
-          gameResult: {
-            winner: 'researchers',
-            reason: 'All protocols completed successfully!',
-            playerSurvived: players.find(p => p.id === state.localPlayerId)?.state === 'alive',
-            playerRole: state.chosenRole,
-            stats: {
-              tasksCompleted: completedCount,
-              totalTasks: state.totalTaskCount,
-              playersEjected: players.filter(p => p.state === 'ejected').length,
-              thrallsEjected: players.filter(p => p.state === 'ejected' && p.role === 'thrall').length,
-              researchersEliminated: players.filter(p => p.state !== 'alive' && p.role === 'researcher').length,
-              timeElapsed: state.gameTimer,
-              tribunalsHeld: 0,
-            },
-          },
-        });
+    for (const player of state.players) {
+      if (player.victoryPoints >= VICTORY_POINTS_TO_WIN) {
+        set({ phase: 'victory', winnerId: player.id });
+        get()._addNotification(
+          `🏆 ${player.name} wins with ${player.victoryPoints} Victory Points!`,
+          'success'
+        );
+        return;
       }
-    } else {
-      set({
-        miniGame: { ...state.miniGame, failed: true, isActive: false },
-      });
+    }
+
+    // Check if a player controls all nexus points
+    const nexusTiles = state.tiles.filter(t => t.hasNexus);
+    for (const player of state.players) {
+      if (player.eliminated) continue;
+      const controlsAll = nexusTiles.every(t => t.owner === player.faction);
+      if (controlsAll && nexusTiles.length > 0) {
+        set({ phase: 'victory', winnerId: player.id });
+        get()._addNotification(
+          `🏆 ${player.name} controls all Nexus Points! Victory!`,
+          'success'
+        );
+        return;
+      }
     }
   },
 
-  closeMiniGame: () => {
-    set(state => ({
-      miniGame: { ...state.miniGame, isActive: false },
-    }));
-  },
-
-  setMiniGameData: (data) => {
-    set(state => ({
-      miniGame: { ...state.miniGame, data: { ...state.miniGame.data, ...data } },
-    }));
-  },
-
-  callTribunal: (callerId, reason, bodyPlayerId) => {
+  _checkDangerWarning: () => {
     const state = get();
-    if (state.tribunal.isActive) return;
-    if (state.tribunalCallCooldown > 0) return;
+    const currentPlayer = state.players[state.currentPlayerIndex];
 
-    const settings = DIFFICULTY_SETTINGS[state.difficulty];
-
-    const caller = state.players.find(p => p.id === callerId);
-    const body = bodyPlayerId ? state.deadBodies.find(b => b.playerId === bodyPlayerId) : undefined;
-
-    const systemMessages: ChatMessage[] = [
-      {
-        playerId: 'system',
-        playerName: 'SYSTEM',
-        playerColor: '#ef4444',
-        message: reason === 'emergency'
-          ? `⚠️ EMERGENCY TRIBUNAL called by ${caller?.name || 'Unknown'}`
-          : `💀 DEAD BODY REPORTED by ${caller?.name || 'Unknown'} - ${state.players.find(p => p.id === bodyPlayerId)?.name || 'Unknown'} found dead!`,
-        timestamp: Date.now(),
-        isSystem: true,
-      },
-    ];
-
-    if (body) {
-      body.discovered = true;
+    for (const player of state.players) {
+      if (player.id === currentPlayer.id) continue;
+      if (player.eliminated) continue;
+      if (player.victoryPoints >= DANGER_VP_THRESHOLD) {
+        const warning = `⚠️ ${player.name} has ${player.victoryPoints} VP! They're close to winning!`;
+        set({ dangerWarning: warning });
+        return;
+      }
     }
-
-    set({
-      phase: 'tribunal',
-      screen: 'tribunal',
-      tribunal: {
-        isActive: true,
-        callerId,
-        callerReason: reason,
-        reportedBodyPlayerId: bodyPlayerId,
-        reportedBodyPosition: body?.position,
-        discussionTime: settings.discussionTime,
-        votingTime: settings.votingTime,
-        phase: 'discussion',
-        votes: new Map(),
-        ejectedPlayerId: null,
-        timer: settings.discussionTime,
-        chatMessages: systemMessages,
-      },
-      tribunalCallCooldown: 30,
-      screenShake: 10,
-      alertFlash: '#ef4444',
-    });
+    set({ dangerWarning: null });
   },
 
-  castVote: (voterId, targetId) => {
-    set(state => {
-      const newVotes = new Map(state.tribunal.votes);
-      newVotes.set(voterId, targetId);
-      return { tribunal: { ...state.tribunal, votes: newVotes } };
-    });
-  },
+  _checkElimination: () => {
+    const state = get();
+    let tilesToClear: Tile[] = [];
+    const updatedPlayers = [...state.players];
+    let anyEliminated = false;
 
-  reportBody: (reporterId, bodyPlayerId) => {
-    get().callTribunal(reporterId, 'body_report', bodyPlayerId);
-  },
+    for (let i = 0; i < updatedPlayers.length; i++) {
+      const player = updatedPlayers[i];
+      if (player.eliminated) continue;
 
-  killPlayer: (killerId, victimId) => {
-    set(state => {
-      const killer = state.players.find(p => p.id === killerId);
-      const victim = state.players.find(p => p.id === victimId);
-      if (!killer || !victim) return state;
-      if (killer.role !== 'thrall') return state;
-      if (victim.state !== 'alive') return state;
-      if (killer.killCooldown > 0) return state;
-
-      const dist = distance(killer.position, victim.position);
-      if (dist > 80) return state;
-
-      // Check if any other alive player can witness the kill
-      const witnesses = state.players.filter(p =>
-        p.id !== killerId && p.id !== victimId && p.state === 'alive' &&
-        distance(p.position, killer.position) < 200
-      );
-
-      const players = state.players.map(p => {
-        if (p.id === victimId) {
-          return { ...p, state: 'dead' as PlayerState, visible: false };
-        }
-        if (p.id === killerId) {
-          return { ...p, killCooldown: p.killCooldownMax };
-        }
-        return p;
-      });
-
-      const deadBodies = [...state.deadBodies, {
-        playerId: victimId,
-        position: { ...victim.position },
-        room: victim.currentRoom,
-        color: victim.colorHex,
-        discovered: false,
-        timestamp: state.gameTimer,
-      }];
-
-      // Check win condition
-      const aliveResearchers = players.filter(p => p.role === 'researcher' && p.state === 'alive').length;
-      const aliveThralls = players.filter(p => p.role === 'thrall' && p.state === 'alive').length;
-
-      if (aliveThralls >= aliveResearchers) {
-        return {
-          players,
-          deadBodies,
-          screen: 'gameOver',
-          gameResult: {
-            winner: 'thralls',
-            reason: 'The Thralls have overtaken the station!',
-            playerSurvived: players.find(p => p.id === state.localPlayerId)?.state === 'alive',
-            playerRole: state.chosenRole,
-            stats: {
-              tasksCompleted: state.completedTaskCount,
-              totalTasks: state.totalTaskCount,
-              playersEjected: players.filter(p => p.state === 'ejected').length,
-              thrallsEjected: players.filter(p => p.state === 'ejected' && p.role === 'thrall').length,
-              researchersEliminated: players.filter(p => p.state !== 'alive' && p.role === 'researcher').length,
-              timeElapsed: state.gameTimer,
-              tribunalsHeld: 0,
-            },
-          },
-          screenShake: 20,
-          alertFlash: '#dc2626',
+      const ownedTiles = state.tiles.filter(t => t.owner === player.faction);
+      if (ownedTiles.length === 0) {
+        // Eliminate this player
+        updatedPlayers[i] = {
+          ...player,
+          eliminated: true,
         };
+        anyEliminated = true;
+
+        const faction = FACTIONS.find(f => f.id === player.faction)!;
+        get()._addLog(
+          player.name,
+          faction.emoji,
+          'ELIMINATED',
+          `${player.name} has been eliminated! Their territory crumbles.`
+        );
+        get()._addNotification(
+          `💀 ${player.name} has been eliminated!`,
+          'danger'
+        );
+
+        // Mark their tiles for clearing (will be set to unowned)
+        tilesToClear = state.tiles.filter(t => t.owner === player.faction);
+      }
+    }
+
+    if (anyEliminated) {
+      const updatedTiles = [...state.tiles];
+      for (const tile of tilesToClear) {
+        const idx = updatedTiles.findIndex(t => t.id === tile.id);
+        if (idx !== -1) {
+          updatedTiles[idx] = {
+            ...updatedTiles[idx],
+            owner: null,
+            status: 'normal',
+            statusTurns: 0,
+          };
+        }
       }
 
-      return {
-        players,
-        deadBodies,
-        screenShake: witnesses.length > 0 ? 15 : 5,
-        alertFlash: '#dc2626',
-      };
-    });
+      set({
+        players: updatedPlayers,
+        tiles: updatedTiles,
+      });
+
+      // Check if only one player remains
+      const activePlayers = updatedPlayers.filter(p => !p.eliminated);
+      if (activePlayers.length === 1) {
+        set({ phase: 'victory', winnerId: activePlayers[0].id });
+        get()._addNotification(
+          `🏆 ${activePlayers[0].name} is the last one standing!`,
+          'success'
+        );
+      }
+    }
   },
 
-  useVent: (playerId) => {
+  _awardNexusVP: () => {
     const state = get();
-    const player = state.players.find(p => p.id === playerId);
-    if (!player || player.role !== 'thrall' || player.state !== 'alive') return;
+    const updatedPlayers = [...state.players];
 
-    const ventConnection = VENT_CONNECTIONS.find(
-      v => (v.from === player.currentRoom && distance(player.position, v.fromPos) < 60) ||
-           (v.to === player.currentRoom && distance(player.position, v.toPos) < 60)
+    for (let i = 0; i < updatedPlayers.length; i++) {
+      const player = updatedPlayers[i];
+      if (player.eliminated) continue;
+
+      const nexusCount = state.tiles.filter(
+        t => t.hasNexus && t.owner === player.faction
+      ).length;
+
+      if (nexusCount > 0) {
+        updatedPlayers[i] = {
+          ...player,
+          victoryPoints: player.victoryPoints + nexusCount,
+        };
+
+        const faction = FACTIONS.find(f => f.id === player.faction)!;
+        get()._addLog(
+          player.name,
+          faction.emoji,
+          'Nexus Power',
+          `Gained ${nexusCount} VP from Nexus Points!`
+        );
+      }
+    }
+
+    set({ players: updatedPlayers });
+  },
+
+  _processShiftPhase: () => {
+    const state = get();
+    const events = generateShiftEvents(state.tiles, state.turnNumber);
+
+    const updatedTiles = [...state.tiles];
+
+    for (const event of events) {
+      switch (event.type) {
+        case 'sink': {
+          for (const tileId of event.affectedTiles) {
+            const idx = updatedTiles.findIndex(t => t.id === tileId);
+            if (idx !== -1) {
+              updatedTiles[idx] = {
+                ...updatedTiles[idx],
+                terrain: 'chasm',
+                owner: null,
+                status: 'normal',
+              };
+            }
+          }
+          break;
+        }
+        case 'rise': {
+          for (const tileId of event.affectedTiles) {
+            const idx = updatedTiles.findIndex(t => t.id === tileId);
+            if (idx !== -1) {
+              updatedTiles[idx] = {
+                ...updatedTiles[idx],
+                terrain: 'plains',
+              };
+            }
+          }
+          break;
+        }
+        case 'storm': {
+          for (const tileId of event.affectedTiles) {
+            const idx = updatedTiles.findIndex(t => t.id === tileId);
+            if (idx !== -1) {
+              updatedTiles[idx] = {
+                ...updatedTiles[idx],
+                status: 'scorched',
+                statusTurns: 2,
+              };
+            }
+          }
+          break;
+        }
+        case 'drift': {
+          // Tiles change status
+          for (const tileId of event.affectedTiles) {
+            const idx = updatedTiles.findIndex(t => t.id === tileId);
+            if (idx !== -1 && updatedTiles[idx].status === 'normal') {
+              updatedTiles[idx] = {
+                ...updatedTiles[idx],
+                status: 'scorched',
+                statusTurns: 1,
+              };
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    // Log shift events
+    for (const event of events) {
+      get()._addLog('The Rift', '🌀', event.type.toUpperCase(), event.description);
+    }
+
+    // Notify about shift
+    get()._addNotification(
+      '🌀 The Rift shifts! The battlefield changes!',
+      'warning'
     );
 
-    if (!ventConnection) return;
-
-    const isFrom = ventConnection.from === player.currentRoom;
-    const targetPos = isFrom ? ventConnection.toPos : ventConnection.fromPos;
-    const targetRoom = isFrom ? ventConnection.to : ventConnection.from;
-
-    set(s => ({
-      players: s.players.map(p =>
-        p.id === playerId
-          ? { ...p, position: { ...targetPos }, targetPosition: { ...targetPos }, currentRoom: targetRoom, visible: false }
-          : p
-      ),
-      screenShake: 5,
-    }));
-
-    // Make player visible again after short delay
-    setTimeout(() => {
-      set(s => ({
-        players: s.players.map(p =>
-          p.id === playerId ? { ...p, visible: true } : p
-        ),
-      }));
-    }, 1000);
+    set({ tiles: updatedTiles, shiftEvents: events });
   },
 
-  sabotage: (type) => {
+  _setAnimating: (val) => set({ isAnimating: val }),
+
+  _advanceTurn: () => {
     const state = get();
-    if (state.activeSabotage) return;
-    
-    const config = SABOTAGE_CONFIG[type];
-    set({
-      activeSabotage: {
-        type,
-        room: config.room,
-        position: config.fixPositions[0],
-        timeRemaining: DIFFICULTY_SETTINGS[state.difficulty].sabotageTimer,
-        isBeingFixed: false,
-      },
-      screenShake: 10,
-      alertFlash: '#ef4444',
-    });
-  },
 
-  fixSabotage: (progress) => {
-    set(state => {
-      if (!state.activeSabotage) return state;
-      const newTime = state.activeSabotage.timeRemaining - progress;
-      if (newTime <= 0) {
-        return { activeSabotage: null, alertFlash: '#22c55e' };
-      }
-      return {
-        activeSabotage: { ...state.activeSabotage, timeRemaining: newTime, isBeingFixed: progress > 0 },
-      };
-    });
-  },
+    // Find the next non-eliminated player
+    let nextPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length;
+    let nextTurnNumber = state.turnNumber;
+    let wrappedAround = nextPlayerIndex === 0;
 
-  updateCamera: (target) => {
-    const camSpeed = 0.1;
-    set(state => ({
-      camera: {
-        x: state.camera.x + (target.x - window.innerWidth / 2 - state.camera.x) * camSpeed,
-        y: state.camera.y + (target.y - window.innerHeight / 2 - state.camera.y) * camSpeed,
-      },
-    }));
-  },
+    // If we've gone through all players, it's a new round
+    if (wrappedAround) {
+      nextTurnNumber++;
 
-  // ---- Main Game Loop Update ----
-  updateGame: (dt) => {
-    const state = get();
-    if (state.phase === 'lobby') return;
+      // === Round Start ===
 
-    const updates: Partial<GameState> = {};
+      // 1. Award Nexus VP at the start of each round
+      get()._awardNexusVP();
 
-    // Update game timer
-    updates.gameTimer = state.gameTimer + dt;
+      // 2. Check victory after awarding VP
+      get()._checkVictory();
+      if (get().phase === 'victory') return;
 
-    // Update tribunal cooldown
-    if (state.tribunalCallCooldown > 0) {
-      updates.tribunalCallCooldown = Math.max(0, state.tribunalCallCooldown - dt);
-    }
-
-    // Update screen shake
-    if (state.screenShake > 0) {
-      updates.screenShake = Math.max(0, state.screenShake - dt * 20);
-    }
-
-    // Clear alert flash after short time
-    if (state.alertFlash) {
-      setTimeout(() => set({ alertFlash: null }), 300);
-    }
-
-    // Update player positions & rooms
-    const players = state.players.map(p => {
-      if (p.state !== 'alive') return p;
-      if (p.id === state.localPlayerId && state.miniGame.isActive) return p; // Don't move during mini-game
-
-      // Move towards target
-      const dx = p.targetPosition.x - p.position.x;
-      const dy = p.targetPosition.y - p.position.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-
-      let newPos = { ...p.position };
-      let isMoving = p.isMoving;
-      let direction = p.direction;
-
-      if (dist > 2) {
-        const moveSpeed = p.speed * dt;
-        newPos.x += (dx / dist) * Math.min(moveSpeed, dist);
-        newPos.y += (dy / dist) * Math.min(moveSpeed, dist);
-        isMoving = true;
-
-        // Update direction
-        if (Math.abs(dx) > Math.abs(dy)) {
-          direction = dx > 0 ? 3 : 1; // right : left
-        } else {
-          direction = dy > 0 ? 0 : 2; // down : up
-        }
-      } else {
-        isMoving = false;
-      }
-
-      // Update room
-      const room = getRoomAtPosition(newPos);
-      const currentRoom = room ? room.id : p.currentRoom;
-
-      // Update kill cooldown
-      const killCooldown = Math.max(0, p.killCooldown - dt);
-
-      // Update last seen position (for researcher tracking)
-      const lastSeenPosition = p.visible ? { ...newPos } : p.lastSeenPosition;
-      const lastSeenRoom = p.visible ? currentRoom : p.lastSeenRoom;
-
-      return {
-        ...p,
-        position: newPos,
-        isMoving,
-        direction,
-        currentRoom,
-        killCooldown,
-        lastSeenPosition,
-        lastSeenRoom,
-      };
-    });
-    updates.players = players;
-
-    // Update sabotage
-    if (state.activeSabotage) {
-      const newTime = state.activeSabotage.timeRemaining - dt;
-      if (newTime <= 0) {
-        // Thralls win by sabotage
-        updates.activeSabotage = null;
-        updates.screen = 'gameOver';
-        updates.gameResult = {
-          winner: 'thralls',
-          reason: `Critical system failure: ${SABOTAGE_CONFIG[state.activeSabotage.type].name}!`,
-          playerSurvived: players.find(p => p.id === state.localPlayerId)?.state === 'alive',
-          playerRole: state.chosenRole,
-          stats: {
-            tasksCompleted: state.completedTaskCount,
-            totalTasks: state.totalTaskCount,
-            playersEjected: players.filter(p => p.state === 'ejected').length,
-            thrallsEjected: players.filter(p => p.state === 'ejected' && p.role === 'thrall').length,
-            researchersEliminated: players.filter(p => p.state !== 'alive' && p.role === 'researcher').length,
-            timeElapsed: state.gameTimer,
-            tribunalsHeld: 0,
-          },
-        };
-      } else {
-        updates.activeSabotage = { ...state.activeSabotage, timeRemaining: newTime };
-      }
-    }
-
-    // AI Behavior Update
-    updateAIPlayers(state, players, dt);
-
-    // Tribunal Update
-    if (state.tribunal.isActive) {
-      const newTimer = state.tribunal.timer - dt;
-      const currentPhase = state.tribunal.phase;
-
-      if (currentPhase === 'discussion' && newTimer <= 0) {
-        // Move to voting phase
-        updates.tribunal = {
-          ...state.tribunal,
-          phase: 'voting',
-          timer: state.tribunal.votingTime,
-        };
-
-        // AI votes during voting phase
-        setTimeout(() => {
-          const currentState = get();
-          if (!currentState.tribunal.isActive) return;
-          
-          currentState.players.filter(p => p.id !== currentState.localPlayerId && p.state === 'alive').forEach(p => {
-            if (!currentState.tribunal.votes.has(p.id)) {
-              const aiVote = generateAIVote(p, currentState.players, currentState.tribunal);
-              currentState.castVote(p.id, aiVote);
-            }
-          });
-        }, 2000);
-      } else if (currentPhase === 'voting' && newTimer <= 0) {
-        // Tally votes
-        const votes = state.tribunal.votes;
-        const voteCounts = new Map<string, number>();
-        let skipCount = 0;
-
-        votes.forEach((target) => {
-          if (target === 'skip') {
-            skipCount++;
-          } else {
-            voteCounts.set(target, (voteCounts.get(target) || 0) + 1);
-          }
-        });
-
-        // Find most voted
-        let maxVotes = skipCount;
-        let ejectedId: string | null = null;
-        voteCounts.forEach((count, id) => {
-          if (count > maxVotes) {
-            maxVotes = count;
-            ejectedId = id;
-          } else if (count === maxVotes) {
-            ejectedId = null; // Tie = no ejection
-          }
-        });
-
-        if (ejectedId && maxVotes > skipCount) {
-          // Eject player
-          const ejectedPlayer = players.find(p => p.id === ejectedId);
-          const updatedPlayers = players.map(p =>
-            p.id === ejectedId ? { ...p, state: 'ejected' as PlayerState } : p
-          );
-
-          // Check win conditions
-          const aliveResearchers = updatedPlayers.filter(p => p.role === 'researcher' && p.state === 'alive').length;
-          const aliveThralls = updatedPlayers.filter(p => p.role === 'thrall' && p.state === 'alive').length;
-
-          if (aliveThralls === 0) {
-            updates.players = updatedPlayers;
-            updates.tribunal = { ...state.tribunal, phase: 'results', ejectedPlayerId: ejectedId, timer: 5 };
-            // Researchers win after showing result
-            setTimeout(() => {
-              set({
-                screen: 'victory',
-                phase: 'playing',
-                gameResult: {
-                  winner: 'researchers',
-                  reason: 'All Thralls have been ejected from the station!',
-                  playerSurvived: updatedPlayers.find(p => p.id === get().localPlayerId)?.state === 'alive',
-                  playerRole: get().chosenRole,
-                  stats: {
-                    tasksCompleted: get().completedTaskCount,
-                    totalTasks: get().totalTaskCount,
-                    playersEjected: updatedPlayers.filter(p => p.state === 'ejected').length,
-                    thrallsEjected: updatedPlayers.filter(p => p.state === 'ejected' && p.role === 'thrall').length,
-                    researchersEliminated: updatedPlayers.filter(p => p.state !== 'alive' && p.role === 'researcher').length,
-                    timeElapsed: get().gameTimer,
-                    tribunalsHeld: 0,
-                  },
-                },
-              });
-            }, 3000);
-          } else if (aliveThralls >= aliveResearchers) {
-            updates.players = updatedPlayers;
-            updates.tribunal = { ...state.tribunal, phase: 'results', ejectedPlayerId: ejectedId, timer: 5 };
-            setTimeout(() => {
-              set({
-                screen: 'gameOver',
-                phase: 'playing',
-                gameResult: {
-                  winner: 'thralls',
-                  reason: 'The Thralls have overtaken the station!',
-                  playerSurvived: updatedPlayers.find(p => p.id === get().localPlayerId)?.state === 'alive',
-                  playerRole: get().chosenRole,
-                  stats: {
-                    tasksCompleted: get().completedTaskCount,
-                    totalTasks: get().totalTaskCount,
-                    playersEjected: updatedPlayers.filter(p => p.state === 'ejected').length,
-                    thrallsEjected: updatedPlayers.filter(p => p.state === 'ejected' && p.role === 'thrall').length,
-                    researchersEliminated: updatedPlayers.filter(p => p.state !== 'alive' && p.role === 'researcher').length,
-                    timeElapsed: get().gameTimer,
-                    tribunalsHeld: 0,
-                  },
-                },
-              });
-            }, 3000);
-          } else {
-            updates.players = updatedPlayers;
-            updates.tribunal = { ...state.tribunal, phase: 'results', ejectedPlayerId: ejectedId, timer: 5 };
-            // Return to game after showing results
-            setTimeout(() => {
-              set({
-                phase: 'playing',
-                screen: 'game',
-                tribunal: {
-                  ...get().tribunal,
-                  isActive: false,
-                  phase: 'discussion',
-                  votes: new Map(),
-                  chatMessages: [],
-                },
-              });
-            }, 4000);
-          }
-        } else {
-          // No ejection (skip or tie)
-          updates.tribunal = { ...state.tribunal, phase: 'results', ejectedPlayerId: null, timer: 5 };
-          setTimeout(() => {
-            set({
-              phase: 'playing',
-              screen: 'game',
-              tribunal: {
-                ...get().tribunal,
-                isActive: false,
-                phase: 'discussion',
-                votes: new Map(),
-                chatMessages: [],
-              },
-            });
-          }, 3000);
-        }
-      } else {
-        updates.tribunal = { ...state.tribunal, timer: newTimer };
-      }
-
-      // AI chat messages during discussion
-      if (state.tribunal.phase === 'discussion' && Math.random() < dt * 0.8) {
-        const aliveAI = players.filter(p => p.id !== state.localPlayerId && p.state === 'alive' && p.role !== 'thrall');
-        if (aliveAI.length > 0) {
-          const speaker = aliveAI[Math.floor(Math.random() * aliveAI.length)];
-          const msg = generateAIChatMessage(speaker, players);
-          const chatMessages = [...state.tribunal.chatMessages, msg];
-          updates.tribunal = { ...(updates.tribunal || state.tribunal), chatMessages };
-        }
-      }
-    }
-
-    set(updates as Partial<GameState>);
-  },
-}));
-
-// ---- Helper: Generate Mini Game Data ----
-function generateMiniGameData(type: string): Record<string, unknown> {
-  switch (type) {
-    case 'wire_connect': {
-      const colors = ['#ef4444', '#22c55e', '#3b82f6', '#f59e0b', '#a855f7'];
-      const shuffled = [...colors].sort(() => Math.random() - 0.5);
-      return { leftColors: colors, rightColors: shuffled, connections: [] as number[], nextConnect: 0 };
-    }
-    case 'calibration': {
-      return {
-        target1: 50 + Math.random() * 50,
-        target2: 50 + Math.random() * 50,
-        target3: 50 + Math.random() * 50,
-        current1: Math.random() * 100,
-        current2: Math.random() * 100,
-        current3: Math.random() * 100,
-      };
-    }
-    case 'data_download': {
-      return { progress: 0, speed: 1, total: 100 };
-    }
-    case 'sample_analysis': {
-      const patterns = ['circle', 'triangle', 'square', 'diamond'];
-      const target = patterns[Math.floor(Math.random() * patterns.length)];
-      return { target, samples: patterns.slice().sort(() => Math.random() - 0.5), selected: null };
-    }
-    case 'engine_prime': {
-      const sequence = Array.from({ length: 5 }, () => Math.floor(Math.random() * 4));
-      return { sequence, input: [] as number[], nextIndex: 0 };
-    }
-    case 'comms_relay': {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      const code = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-      return { code, input: '' };
-    }
-    case 'pressure_seal': {
-      const targetAngle = Math.random() * 360;
-      return { targetAngle, currentAngle: Math.random() * 360, tolerance: 15 };
-    }
-    case 'filter_replace': {
-      const slots = Array.from({ length: 4 }, (_, i) => ({
-        id: i,
-        dirty: Math.random() > 0.5,
-        replaced: false,
-      }));
-      return { slots, dragging: null };
-    }
-    default:
-      return {};
-  }
-}
-
-// ---- Helper: Update AI Players ----
-function updateAIPlayers(state: GameState, players: Player[], dt: number) {
-  const settings = DIFFICULTY_SETTINGS[state.difficulty];
-
-  players.forEach((player) => {
-    if (player.id === state.localPlayerId) return;
-    if (player.state !== 'alive') return;
-    if (!player.aiBehavior) return;
-
-    const ai = player.aiBehavior;
-
-    if (player.role === 'researcher') {
-      // Researcher AI: move between tasks, complete them
-      ai.idleTimer -= dt;
-
-      if (ai.idleTimer <= 0 && !player.isMoving) {
-        // Find next uncompleted task
-        const nextTask = player.tasks.find(t => !t.completed);
-        if (nextTask) {
-          player.targetPosition = { ...nextTask.position };
-          player.isMoving = true;
-        } else {
-          // Wander to random room
-          const randomRoom = STATION_ROOMS[Math.floor(Math.random() * STATION_ROOMS.length)];
-          player.targetPosition = {
-            x: randomRoom.position.x + 30 + Math.random() * (randomRoom.width - 60),
-            y: randomRoom.position.y + 30 + Math.random() * (randomRoom.height - 60),
+      // 3. Decrement status turns for all tiles
+      const updatedTiles = state.tiles.map(t => {
+        if (t.statusTurns > 0) {
+          return {
+            ...t,
+            statusTurns: t.statusTurns - 1,
+            status: t.statusTurns - 1 <= 0 ? 'normal' : t.status,
           };
-          player.isMoving = true;
         }
-        ai.idleTimer = 2 + Math.random() * 5;
-      }
-
-      // Auto-complete tasks when AI is near task position
-      if (!player.isMoving) {
-        const nearTask = player.tasks.find(t =>
-          !t.completed && distance(player.position, t.position) < 40
-        );
-        if (nearTask) {
-          ai.moveTimer -= dt;
-          if (ai.moveTimer <= 0) {
-            nearTask.completed = true;
-            player.completedTasks++;
-            ai.moveTimer = 3 + Math.random() * 4;
-          }
-        }
-      }
-
-      // Report dead bodies
-      state.deadBodies.forEach(body => {
-        if (!body.discovered && body.playerId !== player.id) {
-          if (distance(player.position, body.position) < 100) {
-            body.discovered = true;
-            setTimeout(() => {
-              useGameStore.getState().reportBody(player.id, body.playerId);
-            }, 1000 + Math.random() * 2000);
-          }
-        }
+        return t;
       });
 
-      // Emergency tribunal (random chance when suspicious)
-      ai.suspicionTimer -= dt;
-      if (ai.suspicionTimer <= 0 && state.tribunalCallCooldown <= 0 && !state.tribunal.isActive) {
-        // Check if near central hub emergency button
-        const hub = getRoomById('central_hub');
-        if (player.currentRoom === 'central_hub' && Math.random() < 0.1) {
-          // Call tribunal with some probability
+      // 4. Charge up nexus points
+      const nexusCharged = updatedTiles.map(t => {
+        if (t.hasNexus && t.owner) {
+          const newCharge = Math.min(t.nexusCharge + 1, 3);
+          return { ...t, nexusCharge: newCharge };
         }
-        ai.suspicionTimer = 30 + Math.random() * 60;
-      }
+        return t;
+      });
 
-    } else {
-      // Thrall AI: hunt researchers, use vents, sabotage
-      ai.killTimer -= dt;
-      ai.ventTimer -= dt;
+      // 5. Give energy to all players (3 base + nexus + forest bonuses)
+      const updatedPlayers = state.players.map(p => {
+        if (p.eliminated) return p;
 
-      if (ai.killTimer <= 0 && player.killCooldown <= 0) {
-        // Look for nearby researchers to kill
-        const nearbyTargets = state.players.filter(p =>
-          p.id !== player.id && p.role === 'researcher' && p.state === 'alive' &&
-          distance(p.position, player.position) < 150
-        );
+        const nexusCount = nexusCharged.filter(t => t.hasNexus && t.owner === p.faction).length;
+        const forestCount = nexusCharged.filter(t => t.terrain === 'forest' && t.owner === p.faction).length;
 
-        // Check no witnesses
-        const witnesses = state.players.filter(p =>
-          p.id !== player.id && p.state === 'alive' &&
-          distance(p.position, player.position) < 250
-        );
-
-        if (nearbyTargets.length > 0 && witnesses.length <= 2) {
-          const target = nearbyTargets[0];
-          // Move toward target
-          player.targetPosition = { ...target.position };
-          player.isMoving = true;
-
-          if (distance(player.position, target.position) < 80) {
-            useGameStore.getState().killPlayer(player.id, target.id);
-            ai.killTimer = 5 + Math.random() * 10;
-          }
-        } else {
-          // Move to a location with fewer witnesses
-          const waypoint = CORRIDOR_WAYPOINTS[Math.floor(Math.random() * CORRIDOR_WAYPOINTS.length)];
-          player.targetPosition = { ...waypoint };
-          player.isMoving = true;
-          ai.killTimer = 3 + Math.random() * 5;
-        }
-      } else if (ai.ventTimer <= 0 && Math.random() < 0.02) {
-        // Use vent occasionally
-        const ventInRoom = VENT_CONNECTIONS.find(v => v.from === player.currentRoom || v.to === player.currentRoom);
-        if (ventInRoom) {
-          const ventPos = ventInRoom.from === player.currentRoom ? ventInRoom.fromPos : ventInRoom.toPos;
-          if (distance(player.position, ventPos) < 60) {
-            useGameStore.getState().useVent(player.id);
-            ai.ventTimer = 20 + Math.random() * 30;
-          } else {
-            player.targetPosition = { ...ventPos };
-            player.isMoving = true;
-          }
-        }
-        ai.ventTimer = 10;
-      } else if (Math.random() < 0.005 && !state.activeSabotage) {
-        // Sabotage occasionally
-        const sabotageTypes: SabotageType[] = ['oxygen', 'reactor', 'communications'];
-        useGameStore.getState().sabotage(sabotageTypes[Math.floor(Math.random() * sabotageTypes.length)]);
-      } else if (!player.isMoving) {
-        // Wander
-        const randomRoom = STATION_ROOMS[Math.floor(Math.random() * STATION_ROOMS.length)];
-        player.targetPosition = {
-          x: randomRoom.position.x + 30 + Math.random() * (randomRoom.width - 60),
-          y: randomRoom.position.y + 30 + Math.random() * (randomRoom.height - 60),
+        return {
+          ...p,
+          energy: Math.min(p.energy + ENERGY_BASE_GAIN + nexusCount + forestCount, ENERGY_CAP),
+          actionsRemaining: ACTIONS_PER_TURN,
         };
-        player.isMoving = true;
+      });
+
+      // 6. Check elimination (players with 0 tiles)
+      set({
+        tiles: nexusCharged,
+        players: updatedPlayers,
+        turnNumber: nextTurnNumber,
+        currentPlayerIndex: nextPlayerIndex,
+        turnPhase: 'energy',
+        selectedTileId: null,
+        selectedAction: null,
+        highlightedTileIds: [],
+      });
+
+      // Now check elimination after state is updated
+      get()._checkElimination();
+
+      // Check victory again after elimination
+      get()._checkVictory();
+      if (get().phase === 'victory') return;
+
+      // Check danger warning
+      get()._checkDangerWarning();
+    } else {
+      set({
+        currentPlayerIndex: nextPlayerIndex,
+        turnPhase: 'energy',
+        selectedTileId: null,
+        selectedAction: null,
+        highlightedTileIds: [],
+      });
+    }
+
+    // Skip eliminated players
+    const nextState = get();
+    let nextPlayer = nextState.players[nextState.currentPlayerIndex];
+    while (nextPlayer.eliminated) {
+      nextPlayerIndex = (nextState.currentPlayerIndex + 1) % nextState.players.length;
+
+      // Check if we've looped all the way around
+      if (nextPlayerIndex === nextState.currentPlayerIndex) break;
+
+      set({ currentPlayerIndex: nextPlayerIndex });
+      nextPlayer = get().players[nextPlayerIndex];
+    }
+
+    // If next player is AI, trigger AI turn with a delay
+    const finalState = get();
+    const finalPlayer = finalState.players[finalState.currentPlayerIndex];
+    if (finalPlayer.isAI && !finalPlayer.eliminated && finalState.phase !== 'victory') {
+      setTimeout(() => get()._aiTurn(), 800);
+    }
+  },
+
+  // === SMARTER AI ===
+  _aiTurn: () => {
+    const state = get();
+    const player = state.players[state.currentPlayerIndex];
+    if (!player.isAI || player.eliminated) return;
+    if (state.phase === 'victory') return;
+
+    const faction = FACTIONS.find(f => f.id === player.faction)!;
+    const aiTiles = state.tiles.filter(t => t.owner === player.faction);
+    const opponents = state.players.filter(p => p.id !== player.id && !p.eliminated);
+
+    // === AI Decision Making ===
+    // Priority list of actions the AI should consider
+    interface AIAction {
+      action: ActionType;
+      targetTileId: string;
+      score: number;
+    }
+
+    const possibleActions: AIAction[] = [];
+
+    // --- 1. Evaluate CLAIM actions ---
+    const claimableTiles = new Set<string>();
+    for (const pt of aiTiles) {
+      const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+      for (const a of adj) {
+        if (a.owner === null || (a.owner !== player.faction && a.status !== 'fortified')) {
+          claimableTiles.add(a.id);
+        }
       }
     }
-  });
-}
 
-// ---- Helper: Generate AI Vote ----
-function generateAIVote(voter: Player, allPlayers: Player[], tribunal: TribunalState): string | 'skip' {
-  const alivePlayers = allPlayers.filter(p => p.state === 'alive' && p.id !== voter.id);
-  
-  if (voter.role === 'thrall') {
-    // Thrall AI: vote for a researcher, never vote for fellow thrall
-    const researchers = alivePlayers.filter(p => p.role === 'researcher');
-    if (researchers.length > 0) {
-      return researchers[Math.floor(Math.random() * researchers.length)].id;
+    for (const tileId of claimableTiles) {
+      const tile = state.tiles.find(t => t.id === tileId);
+      if (!tile) continue;
+
+      const cost = tile.owner !== null ? CLAIM_OWNED_COST : CLAIM_UNOWNED_COST;
+      if (player.energy < cost) continue;
+
+      let score = scoreTileForAI(tile, player.faction, aiTiles, state.tiles, opponents);
+
+      // Bonus: blocking an opponent near victory
+      if (tile.owner !== null && tile.owner !== player.faction) {
+        const oppPlayer = opponents.find(o => o.faction === tile.owner);
+        if (oppPlayer && oppPlayer.victoryPoints >= DANGER_VP_THRESHOLD) {
+          score += 25; // Aggressive blocking
+        }
+      }
+
+      possibleActions.push({ action: 'claim', targetTileId: tileId, score });
     }
-    return 'skip';
-  }
 
-  // Researcher AI: vote based on suspicion
-  const suspicionScores = alivePlayers.map(p => ({
-    id: p.id,
-    score: p.suspicionScore + (Math.random() * 30 - 15),
-  }));
+    // --- 2. Evaluate MOVE actions ---
+    const movableTiles = new Set<string>();
+    for (const pt of aiTiles) {
+      const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+      for (const a of adj) {
+        if (canMoveBetween(pt, a) && a.owner !== player.faction) {
+          movableTiles.add(a.id);
+        }
+      }
+    }
 
-  suspicionScores.sort((a, b) => b.score - a.score);
-  
-  // 40% chance to skip if no strong suspicion
-  if (suspicionScores[0]?.score < 20 && Math.random() < 0.4) {
-    return 'skip';
-  }
+    for (const tileId of movableTiles) {
+      const tile = state.tiles.find(t => t.id === tileId);
+      if (!tile) continue;
 
-  return suspicionScores[0]?.id || 'skip';
-}
+      if (player.energy < 1) continue;
 
-// ---- Helper: Generate AI Chat Message ----
-function generateAIChatMessage(speaker: Player, allPlayers: Player[]): ChatMessage {
-  const templates = speaker.role === 'thrall' ? AI_DEFENSE_MESSAGES : AI_SUSPICION_MESSAGES;
-  const template = templates[Math.floor(Math.random() * templates.length)];
-  
-  const otherPlayer = allPlayers.find(p => p.id !== speaker.id && p.state === 'alive');
-  const anotherPlayer = allPlayers.find(p => p.id !== speaker.id && p.id !== otherPlayer?.id && p.state === 'alive');
-  const rooms = ['Laboratory', 'Engine Room', 'Med Bay', 'Hydroponics', 'Armory', 'Comms Array', 'Storage'];
-  const room = rooms[Math.floor(Math.random() * rooms.length)];
+      let score = scoreTileForAI(tile, player.faction, aiTiles, state.tiles, opponents);
+      // Move is cheaper than claim, slight preference for move when low energy
+      if (player.energy <= 3) score += 5;
+      // But move doesn't remove enemy ownership like claim does
+      if (tile.owner !== null && tile.owner !== player.faction) score -= 10;
 
-  const message = template
-    .replace('{name}', otherPlayer?.name || 'someone')
-    .replace('{name2}', anotherPlayer?.name || 'another person')
-    .replace('{room}', room);
+      possibleActions.push({ action: 'move', targetTileId: tileId, score });
+    }
 
-  return {
-    playerId: speaker.id,
-    playerName: speaker.name,
-    playerColor: speaker.colorHex,
-    message,
-    timestamp: Date.now(),
-    isSystem: false,
-  };
-}
+    // --- 3. Evaluate FORTIFY actions ---
+    // Prioritize fortifying nexus tiles we own
+    const fortifiableTiles = aiTiles.filter(t => t.status === 'normal');
+
+    for (const tile of fortifiableTiles) {
+      if (player.energy < 2) continue;
+
+      let score = 0;
+
+      // Fortifying nexus tiles is very important
+      if (tile.hasNexus) {
+        score += 35;
+        // Even more important if opponents are nearby
+        const adj = getAdjacentTiles(state.tiles, tile.q, tile.r);
+        const enemyAdj = adj.filter(a => a.owner !== null && a.owner !== player.faction);
+        if (enemyAdj.length > 0) score += 20;
+      }
+
+      // Fortifying tiles adjacent to enemy territory
+      const adj = getAdjacentTiles(state.tiles, tile.q, tile.r);
+      const enemyAdj = adj.filter(a => a.owner !== null && a.owner !== player.faction);
+      if (enemyAdj.length > 0 && !tile.hasNexus) {
+        score += 10;
+      }
+
+      // Don't waste energy fortifying if we need it for claiming
+      if (player.energy <= 4 && claimableTiles.size > 0) {
+        score -= 15;
+      }
+
+      if (score > 0) {
+        possibleActions.push({ action: 'fortify', targetTileId: tile.id, score });
+      }
+    }
+
+    // --- 4. Evaluate ABILITY actions (faction-specific) ---
+    if (player.energy >= 3) {
+      switch (player.faction) {
+        case 'ember': {
+          // Scorch tiles near opponents, especially nexus tiles they might claim
+          const adjToEnemy = new Set<string>();
+          for (const pt of aiTiles) {
+            const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+            for (const a of adj) {
+              if (a.terrain !== 'chasm' && a.status !== 'scorched') {
+                adjToEnemy.add(a.id);
+              }
+            }
+          }
+
+          for (const tileId of adjToEnemy) {
+            const tile = state.tiles.find(t => t.id === tileId);
+            if (!tile) continue;
+
+            let score = 0;
+
+            // Scorching an opponent's nexus tile is extremely valuable
+            if (tile.hasNexus && tile.owner !== null && tile.owner !== player.faction) {
+              score += 45;
+            }
+            // Scorch tiles opponents are about to claim
+            if (tile.owner !== null && tile.owner !== player.faction && !tile.hasNexus) {
+              const oppPlayer = opponents.find(o => o.faction === tile.owner);
+              if (oppPlayer && oppPlayer.victoryPoints >= DANGER_VP_THRESHOLD) {
+                score += 35;
+              } else {
+                score += 15;
+              }
+            }
+            // Scorch unclaimed tiles that opponents could reach
+            if (tile.owner === null) {
+              const adj = getAdjacentTiles(state.tiles, tile.q, tile.r);
+              const enemyAdj = adj.filter(a => a.owner !== null && a.owner !== player.faction);
+              if (enemyAdj.length > 0) score += 10;
+            }
+
+            // Don't scorch our own tiles or tiles we want to claim
+            if (tile.owner === player.faction) score = -100;
+
+            if (score > 0) {
+              possibleActions.push({ action: 'ability', targetTileId: tileId, score });
+            }
+          }
+          break;
+        }
+
+        case 'frost': {
+          // Freeze tiles that opponents are about to claim, especially nexus
+          const adjToEnemy = new Set<string>();
+          for (const pt of aiTiles) {
+            const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+            for (const a of adj) {
+              if (a.terrain !== 'chasm') {
+                adjToEnemy.add(a.id);
+              }
+            }
+          }
+
+          for (const tileId of adjToEnemy) {
+            const tile = state.tiles.find(t => t.id === tileId);
+            if (!tile) continue;
+
+            let score = 0;
+
+            // Freeze opponent's nexus tiles to prevent them from benefiting
+            if (tile.hasNexus && tile.owner !== null && tile.owner !== player.faction) {
+              score += 40;
+            }
+            // Freeze unclaimed nexus tiles to prevent opponents from claiming
+            if (tile.hasNexus && tile.owner === null) {
+              score += 30;
+            }
+            // Freeze opponent tiles near their territory
+            if (tile.owner !== null && tile.owner !== player.faction) {
+              score += 15;
+            }
+            // Don't freeze our own tiles
+            if (tile.owner === player.faction) score = -100;
+
+            if (score > 0) {
+              possibleActions.push({ action: 'ability', targetTileId: tileId, score });
+            }
+          }
+          break;
+        }
+
+        case 'verdant': {
+          // Overgrow tiles near territory to create energy farms
+          const adjToOwn = new Set<string>();
+          for (const pt of aiTiles) {
+            const adj = getAdjacentTiles(state.tiles, pt.q, pt.r);
+            for (const a of adj) {
+              if (a.terrain !== 'chasm' && a.terrain !== 'forest') {
+                adjToOwn.add(a.id);
+              }
+            }
+          }
+
+          for (const tileId of adjToOwn) {
+            const tile = state.tiles.find(t => t.id === tileId);
+            if (!tile) continue;
+
+            // Verdant ability only costs 2
+            if (player.energy < 2) continue;
+
+            let score = 0;
+
+            // Overgrow unclaimed tiles near our territory for energy
+            if (tile.owner === null || tile.owner === player.faction) {
+              score += 15;
+              // Near nexus is even better (double value)
+              const adj = getAdjacentTiles(state.tiles, tile.q, tile.r);
+              if (adj.some(a => a.hasNexus && a.owner === player.faction)) {
+                score += 10;
+              }
+            }
+            // Don't overgrow enemy tiles (waste)
+            if (tile.owner !== null && tile.owner !== player.faction) score = -50;
+
+            if (score > 0) {
+              possibleActions.push({ action: 'ability', targetTileId: tileId, score });
+            }
+          }
+          break;
+        }
+
+        case 'voidwalkers': {
+          // Phase shift to nexus tiles that are far away
+          const teleportableTiles = state.tiles.filter(
+            t => t.owner === null && t.terrain !== 'chasm' && t.status !== 'scorched'
+          );
+
+          for (const tile of teleportableTiles) {
+            let score = 0;
+
+            // Teleport to nexus tiles is the #1 priority for Void Walkers
+            if (tile.hasNexus) {
+              score += 60;
+              // Even better if it's far from opponents
+              const distFromOpponents = opponents.map(o => {
+                const oppTiles = state.tiles.filter(t2 => t2.owner === o.faction);
+                if (oppTiles.length === 0) return 10;
+                const closest = findClosestTile(oppTiles, tile.q, tile.r);
+                return closest ? hexDistance({ q: tile.q, r: tile.r }, { q: closest.q, r: closest.r }) : 10;
+              });
+              const avgDist = distFromOpponents.reduce((a, b) => a + b, 0) / distFromOpponents.length;
+              score += avgDist * 3; // Farther from opponents = better
+            }
+
+            // Teleport to tiles near unclaimed nexus
+            const adj = getAdjacentTiles(state.tiles, tile.q, tile.r);
+            if (adj.some(a => a.hasNexus && a.owner === null)) {
+              score += 25;
+            }
+
+            // Don't teleport to tiles adjacent to enemy territory
+            const enemyAdj = adj.filter(a => a.owner !== null && a.owner !== player.faction);
+            score -= enemyAdj.length * 10;
+
+            if (score > 0) {
+              possibleActions.push({ action: 'ability', targetTileId: tile.id, score });
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    // --- 5. EXPAND TOWARD NEXUS POINTS ---
+    // If no high-priority actions found, move toward nearest unclaimed nexus
+    const unclaimedNexus = state.tiles.filter(t => t.hasNexus && t.owner !== player.faction);
+    if (unclaimedNexus.length > 0 && aiTiles.length > 0) {
+      // Find the closest unclaimed nexus to our territory
+      for (const nexus of unclaimedNexus) {
+        const closestOwned = findClosestTile(aiTiles, nexus.q, nexus.r);
+        if (!closestOwned) continue;
+
+        const dist = hexDistance({ q: closestOwned.q, r: closestOwned.r }, { q: nexus.q, r: nexus.r });
+        if (dist <= 1) continue; // Already adjacent, covered by claim/move
+
+        // Find a tile to move toward the nexus
+        const adjToClosest = getAdjacentTiles(state.tiles, closestOwned.q, closestOwned.r);
+        for (const adj of adjToClosest) {
+          if (adj.owner !== player.faction && adj.terrain !== 'chasm' && adj.status !== 'scorched') {
+            const distToNexus = hexDistance({ q: adj.q, r: adj.r }, { q: nexus.q, r: nexus.r });
+            if (distToNexus < dist) {
+              // This tile moves us closer to the nexus
+              const existing = possibleActions.find(a => a.targetTileId === adj.id);
+              if (existing) {
+                existing.score += 15; // Boost existing action toward nexus
+              } else if (player.energy >= 1) {
+                possibleActions.push({
+                  action: 'move',
+                  targetTileId: adj.id,
+                  score: 15 + (dist - distToNexus) * 3, // More points for bigger progress
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // --- Sort actions by score and pick the best one ---
+    possibleActions.sort((a, b) => b.score - a.score);
+
+    // Energy management: save at least 2 energy for fortifying unless we have a very good action
+    let bestAction: AIAction | null = null;
+    for (const action of possibleActions) {
+      const cost = action.action === 'move' ? 1
+        : action.action === 'claim' ? (state.tiles.find(t => t.id === action.targetTileId)?.owner !== null ? CLAIM_OWNED_COST : CLAIM_UNOWNED_COST)
+        : action.action === 'fortify' ? 2
+        : action.action === 'ability' ? (player.faction === 'verdant' ? 2 : 3)
+        : 0;
+
+      // Can we afford this action?
+      if (player.energy < cost) continue;
+
+      // Energy management: if spending would leave us with < 2 energy and the score isn't amazing, skip
+      const energyAfter = player.energy - cost;
+      if (energyAfter < 2 && action.score < 40 && player.actionsRemaining > 1) {
+        continue; // Save energy for a more important action
+      }
+
+      bestAction = action;
+      break;
+    }
+
+    // Execute the chosen action
+    if (bestAction) {
+      set({
+        selectedAction: bestAction.action,
+        highlightedTileIds: [bestAction.targetTileId],
+        isAnimating: true,
+      });
+
+      // Small delay for visual feedback before executing
+      setTimeout(() => {
+        get().executeAction(bestAction!.targetTileId);
+        set({ isAnimating: false });
+      }, 400);
+    }
+
+    // Check if AI should end turn
+    const currentState = get();
+    const currentPlayer = currentState.players[currentState.currentPlayerIndex];
+    const shouldEndTurn =
+      currentPlayer.actionsRemaining <= 0 ||
+      currentPlayer.energy < 1 ||
+      (possibleActions.length === 0 && !bestAction);
+
+    if (shouldEndTurn) {
+      // End turn after a small delay
+      setTimeout(() => {
+        get().endTurn();
+      }, 600);
+    } else if (bestAction) {
+      // Continue AI turn with delay for visual feedback
+      setTimeout(() => get()._aiTurn(), 900);
+    } else {
+      // No actions possible, end turn
+      setTimeout(() => {
+        get().endTurn();
+      }, 400);
+    }
+  },
+
+  goToTitle: () => set({
+    phase: 'title',
+    lastAction: null,
+    isAnimating: false,
+    notifications: [],
+    dangerWarning: null,
+  }),
+
+  goToSetup: () => set({
+    phase: 'setup',
+    lastAction: null,
+    isAnimating: false,
+    notifications: [],
+    dangerWarning: null,
+  }),
+}));

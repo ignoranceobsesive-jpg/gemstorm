@@ -14,11 +14,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DEEP BREACH — Nereus-7 Research Station",
-  description: "A social deduction game set in a deep sea research station. Something lurks beneath the surface. Trust no one. Survive the deep.",
-  keywords: ["game", "social deduction", "deep sea", "thriller", "multiplayer"],
+  title: "NEXUS RIFT — The Shifting Battlefield",
+  description: "A strategic hex-grid board game where the battlefield itself shifts. Command your faction, control Nexus Points, and conquer the rift.",
+  keywords: ["board game", "strategy", "hex grid", "multiplayer", "nexus rift"],
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>",
+    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>",
   },
 };
 
