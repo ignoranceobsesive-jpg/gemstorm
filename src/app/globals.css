@@ -120,7 +120,6 @@
     @apply bg-background text-foreground;
     margin: 0;
     overflow: hidden;
-    background: #050510;
   }
 }
 
