@@ -14,11 +14,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NEXUS RIFT — The Shifting Battlefield",
-  description: "A strategic hex-grid board game where the battlefield itself shifts. Command your faction, control Nexus Points, and conquer the rift.",
-  keywords: ["board game", "strategy", "hex grid", "multiplayer", "nexus rift"],
+  title: "GEMSTORM — Match · Chain · Conquer",
+  description: "A match-3 puzzle game with explosive combos, special gems, and cascading chain reactions. Conquer 10 levels!",
+  keywords: ["match 3", "puzzle", "gems", "candy", "casual game"],
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>",
+    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>",
   },
 };
 
