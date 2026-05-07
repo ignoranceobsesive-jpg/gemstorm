@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { useGameStore } from '@/game/match3/store';
-import { LEVELS, GEM_COLORS } from '@/game/match3/types';
+import { LEVELS } from '@/game/match3/types';
 import { motion } from 'framer-motion';
-import { Star, Lock, Zap, Trophy, Play, ArrowLeft } from 'lucide-react';
+import { Star, Lock, Play, ArrowLeft } from 'lucide-react';
 
 export default function LevelSelect() {
   const maxLevelUnlocked = useGameStore(s => s.maxLevelUnlocked);
@@ -15,11 +15,15 @@ export default function LevelSelect() {
   const goToTitle = useGameStore(s => s.goToTitle);
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-start sm:justify-center p-4 pt-16 sm:pt-4 overflow-y-auto bg-gradient-to-b from-[#0a0520] via-[#0d0830] to-[#050510]">
+    <div className="w-full min-h-screen flex flex-col items-center justify-start sm:justify-center p-4 pt-16 sm:pt-4 overflow-y-auto"
+      style={{
+        background: 'linear-gradient(135deg, #fce4ec, #f3e5f5, #e8eaf6, #e0f7fa, #fff3e0)',
+      }}
+    >
       {/* Back button */}
       <motion.button
         onClick={goToTitle}
-        className="absolute top-4 left-4 w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-zinc-200 transition-colors z-10"
+        className="absolute top-4 left-4 w-10 h-10 rounded-xl bg-white/70 hover:bg-white/90 border border-pink-200 flex items-center justify-center text-pink-500 hover:text-pink-600 transition-colors z-10 shadow-sm"
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 0.2 }}
@@ -29,19 +33,19 @@ export default function LevelSelect() {
 
       {/* Title */}
       <motion.div
-        className="text-center mb-8"
+        className="text-center mb-6"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
-        <h1 className="text-4xl sm:text-5xl font-black bg-gradient-to-r from-purple-400 via-pink-400 to-amber-400 bg-clip-text text-transparent mb-2">
-          GEMSTORM
+        <h1 className="text-3xl sm:text-4xl font-black bg-gradient-to-r from-pink-500 via-purple-500 to-amber-500 bg-clip-text text-transparent mb-1">
+          Choose Your Level
         </h1>
-        <p className="text-zinc-500 text-sm font-medium">Choose your battlefield</p>
-        <div className="flex items-center justify-center gap-1.5 mt-3">
-          <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-          <span className="text-sm font-bold text-amber-300">{totalStars}</span>
-          <span className="text-xs text-zinc-500">/ {LEVELS.length * 3}</span>
+        <p className="text-pink-400 text-sm font-medium">Pick a sweet challenge! 🍬</p>
+        <div className="flex items-center justify-center gap-1.5 mt-2">
+          <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
+          <span className="text-sm font-bold text-amber-600">{totalStars}</span>
+          <span className="text-xs text-pink-400">/ {LEVELS.length * 3}</span>
         </div>
       </motion.div>
 
@@ -59,43 +63,41 @@ export default function LevelSelect() {
               disabled={!isUnlocked}
               className={`relative rounded-2xl p-4 text-left transition-all ${
                 isUnlocked
-                  ? 'bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] hover:border-purple-500/30 cursor-pointer'
-                  : 'bg-white/[0.01] border border-white/[0.03] opacity-50 cursor-not-allowed'
+                  ? 'bg-white/80 border-2 border-pink-200 hover:border-pink-400 hover:bg-white/95 cursor-pointer shadow-md hover:shadow-lg'
+                  : 'bg-white/30 border-2 border-gray-200 opacity-50 cursor-not-allowed'
               }`}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
-              whileHover={isUnlocked ? { scale: 1.03 } : {}}
+              transition={{ delay: index * 0.04 }}
+              whileHover={isUnlocked ? { scale: 1.03, y: -2 } : {}}
               whileTap={isUnlocked ? { scale: 0.97 } : {}}
             >
               {/* Lock overlay */}
               {!isUnlocked && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 z-10">
-                  <Lock className="w-6 h-6 text-zinc-600" />
+                <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-white/50 z-10">
+                  <Lock className="w-6 h-6 text-gray-400" />
                 </div>
               )}
 
-              {/* Level number */}
+              {/* Level number + emoji */}
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-zinc-500 uppercase">Level {level.id}</span>
-                {isUnlocked && (
-                  <Play className="w-4 h-4 text-purple-400" />
-                )}
+                <span className="text-xs font-bold text-pink-400 uppercase">Level {level.id}</span>
+                <span className="text-xl">{level.emoji}</span>
               </div>
 
               {/* Level name */}
-              <div className="text-sm font-bold text-zinc-200 mb-1">{level.name}</div>
-              <div className="text-[10px] text-zinc-500 mb-3">{level.description}</div>
+              <div className="text-sm font-bold text-gray-700 mb-1">{level.name}</div>
+              <div className="text-[10px] text-pink-400 mb-3">{level.description}</div>
 
               {/* Stars */}
               <div className="flex items-center gap-1 mb-2">
                 {[1, 2, 3].map(s => (
                   <Star
                     key={s}
-                    className={`w-4 h-4 ${
+                    className={`w-5 h-5 transition-all ${
                       s <= stars
-                        ? 'text-amber-400 fill-amber-400'
-                        : 'text-zinc-700'
+                        ? 'text-amber-400 fill-amber-400 drop-shadow-sm'
+                        : 'text-gray-300'
                     }`}
                   />
                 ))}
@@ -103,24 +105,33 @@ export default function LevelSelect() {
 
               {/* Target & High Score */}
               <div className="flex items-center justify-between text-[10px]">
-                <span className="text-zinc-600">Target: {level.targetScore.toLocaleString()}</span>
+                <span className="text-gray-400">Target: {level.targetScore.toLocaleString()}</span>
                 {highScore > 0 && (
-                  <span className="text-purple-400 font-semibold">Best: {highScore.toLocaleString()}</span>
+                  <span className="text-purple-500 font-bold">Best: {highScore.toLocaleString()}</span>
                 )}
               </div>
+
+              {/* Play indicator */}
+              {isUnlocked && (
+                <div className="absolute top-3 right-3">
+                  <div className="w-6 h-6 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center shadow-sm">
+                    <Play className="w-3 h-3 fill-white text-white" />
+                  </div>
+                </div>
+              )}
             </motion.button>
           );
         })}
       </div>
 
-      {/* Footer hint */}
+      {/* Footer */}
       <motion.p
-        className="text-xs text-zinc-600 text-center"
+        className="text-xs text-pink-400/70 text-center"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.5 }}
       >
-        Earn stars by exceeding the target score! ⭐⭐⭐
+        ⭐ Exceed the target score for more stars! ⭐
       </motion.p>
     </div>
   );

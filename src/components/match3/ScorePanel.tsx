@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { useGameStore } from '@/game/match3/store';
-import { LEVELS, GEM_COLORS } from '@/game/match3/types';
+import { LEVELS } from '@/game/match3/types';
 import { motion } from 'framer-motion';
-import { ArrowLeft, RotateCcw, Zap, Target, Trophy, Star } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Target, Trophy } from 'lucide-react';
 
 export default function ScorePanel() {
   const score = useGameStore(s => s.score);
@@ -21,44 +21,44 @@ export default function ScorePanel() {
 
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
-      {/* Top bar - Level & Menu */}
+      {/* Top bar */}
       <div className="flex items-center justify-between">
         <button
           onClick={goToMenu}
-          className="w-9 h-9 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-zinc-200 transition-colors"
+          className="w-9 h-9 rounded-xl bg-white/70 hover:bg-white border border-pink-200 flex items-center justify-center text-pink-500 hover:text-pink-600 transition-colors shadow-sm"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
         <div className="text-center">
-          <div className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Level {level}</div>
-          <div className="text-sm font-bold text-zinc-200">{levelDef?.name}</div>
+          <div className="text-xs font-bold text-pink-400 uppercase tracking-wider">Level {level}</div>
+          <div className="text-sm font-bold text-gray-700">{levelDef?.emoji} {levelDef?.name}</div>
         </div>
         <button
           onClick={retryLevel}
-          className="w-9 h-9 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-400 hover:text-zinc-200 transition-colors"
+          className="w-9 h-9 rounded-xl bg-white/70 hover:bg-white border border-pink-200 flex items-center justify-center text-pink-500 hover:text-pink-600 transition-colors shadow-sm"
         >
           <RotateCcw className="w-4 h-4" />
         </button>
       </div>
 
       {/* Progress bar */}
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 bg-white/60 rounded-xl p-3 border border-pink-100">
         <div className="flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5">
-            <Target className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="font-bold text-zinc-400">Progress</span>
+            <Target className="w-3.5 h-3.5 text-emerald-500" />
+            <span className="font-bold text-gray-500">Progress</span>
           </div>
-          <span className="font-bold text-zinc-300">
+          <span className="font-bold text-gray-600">
             {score.toLocaleString()} / {targetScore.toLocaleString()}
           </span>
         </div>
-        <div className="h-3 rounded-full bg-white/5 border border-white/5 overflow-hidden">
+        <div className="h-4 rounded-full bg-pink-100 overflow-hidden border border-pink-200/50">
           <motion.div
             className="h-full rounded-full"
             style={{
               background: progress >= 1
-                ? 'linear-gradient(90deg, #22c55e, #16a34a)'
-                : 'linear-gradient(90deg, #a855f7, #7c3aed)',
+                ? 'linear-gradient(90deg, #34d399, #10b981)'
+                : 'linear-gradient(90deg, #f472b6, #a855f7)',
             }}
             initial={{ width: 0 }}
             animate={{ width: `${progress * 100}%` }}
@@ -71,48 +71,50 @@ export default function ScorePanel() {
       <div className="grid grid-cols-2 gap-2">
         {/* Moves */}
         <motion.div
-          className={`rounded-xl p-3 border text-center ${
+          className={`rounded-2xl p-3 text-center shadow-sm ${
             isLowMoves
-              ? 'bg-red-950/30 border-red-500/30'
-              : 'bg-white/[0.03] border-white/[0.06]'
+              ? 'bg-red-50 border-2 border-red-300'
+              : 'bg-white/70 border-2 border-pink-100'
           }`}
           animate={isLowMoves ? { scale: [1, 1.02, 1] } : {}}
           transition={{ duration: 0.8, repeat: isLowMoves ? Infinity : 0 }}
         >
-          <div className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Moves</div>
-          <div className={`text-2xl font-black ${
-            isLowMoves ? 'text-red-400' : 'text-zinc-100'
+          <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">Moves</div>
+          <div className={`text-3xl font-black ${
+            isLowMoves ? 'text-red-500' : 'text-gray-700'
           }`}>
             {movesLeft}
           </div>
+          {isLowMoves && <div className="text-[10px] text-red-400 font-bold">Low! 😰</div>}
         </motion.div>
 
         {/* Combo */}
-        <div className={`rounded-xl p-3 border text-center ${
+        <div className={`rounded-2xl p-3 text-center shadow-sm ${
           combo >= 2
-            ? 'bg-amber-950/30 border-amber-500/30'
-            : 'bg-white/[0.03] border-white/[0.06]'
+            ? 'bg-amber-50 border-2 border-amber-300'
+            : 'bg-white/70 border-2 border-pink-100'
         }`}>
-          <div className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Combo</div>
-          <div className={`text-2xl font-black ${
-            combo >= 3 ? 'text-amber-400' : combo >= 2 ? 'text-orange-400' : 'text-zinc-100'
+          <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">Combo</div>
+          <div className={`text-3xl font-black ${
+            combo >= 3 ? 'text-amber-500' : combo >= 2 ? 'text-orange-500' : 'text-gray-300'
           }`}>
-            {combo > 0 ? `x${combo}` : '-'}
+            {combo > 0 ? `x${combo}` : '—'}
           </div>
+          {combo >= 2 && <div className="text-[10px] text-amber-500 font-bold">🍬 Sweet!</div>}
         </div>
       </div>
 
-      {/* Score breakdown */}
-      <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 space-y-2">
-        <div className="flex items-center gap-1.5 mb-2">
-          <Trophy className="w-3.5 h-3.5 text-amber-400" />
-          <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Score</span>
+      {/* Score display */}
+      <div className="bg-white/70 rounded-2xl p-4 border-2 border-pink-100 shadow-sm text-center">
+        <div className="flex items-center justify-center gap-1.5 mb-2">
+          <Trophy className="w-4 h-4 text-amber-500" />
+          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Score</span>
         </div>
         <motion.div
-          className="text-3xl font-black text-center"
+          className="text-4xl font-black text-gray-700"
           key={score}
-          initial={{ scale: 1.2, color: '#a855f7' }}
-          animate={{ scale: 1, color: '#e4e4e7' }}
+          initial={{ scale: 1.3, color: '#ec4899' }}
+          animate={{ scale: 1, color: '#374151' }}
           transition={{ duration: 0.3 }}
         >
           {score.toLocaleString()}
@@ -120,9 +122,9 @@ export default function ScorePanel() {
       </div>
 
       {/* How to play hint */}
-      <div className="text-[10px] text-zinc-600 text-center leading-relaxed mt-1">
-        Swap adjacent gems to match 3+ in a row!<br />
-        Match 4 for 💣 Bomb · Match 5 for 🌈 Rainbow
+      <div className="text-[10px] text-pink-400 text-center leading-relaxed mt-1 bg-white/40 rounded-xl p-2">
+        🍬 Swap adjacent candies to match 3+!<br />
+        Match 4 → 💣 Bomb · Match 5 → 🌈 Rainbow
       </div>
     </div>
   );

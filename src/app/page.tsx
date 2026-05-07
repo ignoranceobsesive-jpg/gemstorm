@@ -15,9 +15,11 @@ function GameScreen() {
   const phase = useGameStore(s => s.phase);
 
   return (
-    <div className="w-full min-h-screen flex flex-col sm:flex-row bg-[#050510]">
+    <div className="w-full min-h-screen flex flex-col sm:flex-row"
+      style={{ background: 'linear-gradient(135deg, #fce4ec, #f3e5f5, #e8eaf6, #e0f7fa, #fff3e0)' }}
+    >
       {/* ─── Mobile: Score Panel on top ─── */}
-      <div className="sm:hidden flex-shrink-0 border-b border-white/[0.06]">
+      <div className="sm:hidden flex-shrink-0 border-b border-pink-200/50">
         <ScorePanel />
       </div>
 
@@ -27,7 +29,7 @@ function GameScreen() {
       </div>
 
       {/* ─── Desktop: Score Panel on right ─── */}
-      <div className="hidden sm:block sm:w-72 xl:w-80 flex-shrink-0 h-screen overflow-y-auto border-l border-white/[0.06] bg-black/20">
+      <div className="hidden sm:block sm:w-72 xl:w-80 flex-shrink-0 h-screen overflow-y-auto border-l border-pink-200/50 bg-white/30">
         <ScorePanel />
       </div>
 
@@ -45,7 +47,7 @@ export default function Home() {
   const phase = useGameStore(s => s.phase);
 
   return (
-    <main className="w-full min-h-screen bg-[#050510]">
+    <main className="w-full min-h-screen">
       <AnimatePresence mode="wait">
         {phase === 'menu' && (
           <motion.div

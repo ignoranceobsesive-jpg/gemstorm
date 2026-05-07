@@ -14,11 +14,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GEMSTORM — Match · Chain · Conquer",
-  description: "A match-3 puzzle game with explosive combos, special gems, and cascading chain reactions. Conquer 10 levels!",
-  keywords: ["match 3", "puzzle", "gems", "candy", "casual game"],
+  title: "GEMSTORM 🍬 — The Sweetest Match-3 Puzzle!",
+  description: "A deliciously fun match-3 candy puzzle game with sweet combos, special treats, and cascading chain reactions. Play 10 yummy levels!",
+  keywords: ["match 3", "puzzle", "candy", "candy crush", "sweet", "casual game", "gems"],
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>",
+    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍬</text></svg>",
   },
 };
 

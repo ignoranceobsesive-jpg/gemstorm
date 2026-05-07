@@ -15,33 +15,33 @@ export default function GameOverScreen() {
   const progress = Math.floor((score / targetScore) * 100);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-orange-500/15 backdrop-blur-md p-4">
       <motion.div
-        className="w-full max-w-sm rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden"
+        className="w-full max-w-sm rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden shadow-2xl"
         style={{
-          background: 'linear-gradient(135deg, rgba(20,5,10,0.97), rgba(10,5,15,0.99))',
-          border: '1px solid rgba(239,68,68,0.2)',
-          boxShadow: '0 0 60px rgba(239,68,68,0.08)',
+          background: 'linear-gradient(135deg, #fff5f0, #fff0f5, #faf5ff)',
+          border: '3px solid rgba(251,146,60,0.3)',
         }}
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 200, damping: 20 }}
       >
-        {/* X icon */}
+        {/* Sad candy icon */}
         <motion.div
           className="mb-4"
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
           transition={{ type: 'spring', delay: 0.2 }}
         >
-          <div className="w-20 h-20 mx-auto rounded-full bg-red-500/10 border-2 border-red-500/20 flex items-center justify-center">
-            <XCircle className="w-10 h-10 text-red-400" />
+          <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-orange-300 to-amber-400 flex items-center justify-center shadow-lg"
+            style={{ border: '3px solid rgba(255,255,255,0.6)' }}>
+            <span className="text-4xl">😢</span>
           </div>
         </motion.div>
 
         {/* Title */}
         <motion.h2
-          className="text-2xl font-black text-white mb-2"
+          className="text-2xl font-black text-gray-700 mb-2"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
@@ -50,12 +50,12 @@ export default function GameOverScreen() {
         </motion.h2>
 
         <motion.p
-          className="text-sm text-zinc-400 mb-6"
+          className="text-sm text-orange-400 font-medium mb-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          Level {level} · You needed {targetScore.toLocaleString()} points
+          Level {level} · You needed {targetScore.toLocaleString()} points 🍬
         </motion.p>
 
         {/* Score display */}
@@ -65,13 +65,13 @@ export default function GameOverScreen() {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
         >
-          <div className="text-3xl font-black text-white mb-1">{score.toLocaleString()}</div>
-          <div className="text-sm text-zinc-500">{progress}% of target</div>
+          <div className="text-3xl font-black text-gray-700 mb-1">{score.toLocaleString()}</div>
+          <div className="text-sm text-gray-400">{progress}% of target</div>
         </motion.div>
 
         {/* Progress bar */}
         <motion.div
-          className="h-2 rounded-full bg-white/5 overflow-hidden mb-8"
+          className="h-3 rounded-full bg-pink-100 overflow-hidden mb-8 border border-pink-200/50"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6 }}
@@ -79,7 +79,7 @@ export default function GameOverScreen() {
           <motion.div
             className="h-full rounded-full"
             style={{
-              background: 'linear-gradient(90deg, #ef4444, #f97316)',
+              background: 'linear-gradient(90deg, #fb923c, #f97316)',
               width: `${progress}%`,
             }}
             initial={{ width: 0 }}
@@ -97,19 +97,19 @@ export default function GameOverScreen() {
         >
           <button
             onClick={retryLevel}
-            className="w-full py-3 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            className="w-full py-3.5 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg"
             style={{
-              background: 'linear-gradient(135deg, #ef4444, #f97316)',
-              boxShadow: '0 4px 15px rgba(239,68,68,0.3)',
+              background: 'linear-gradient(135deg, #fb923c, #f97316)',
+              boxShadow: '0 4px 15px rgba(251,146,60,0.3)',
             }}
           >
             <RotateCcw className="w-4 h-4" />
-            Try Again
+            Try Again! 💪
           </button>
 
           <button
             onClick={goToMenu}
-            className="w-full py-2.5 rounded-xl font-medium text-xs text-zinc-500 hover:text-zinc-300 flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 rounded-xl font-medium text-xs text-gray-400 hover:text-pink-500 flex items-center justify-center gap-2 transition-colors"
           >
             <Home className="w-3.5 h-3.5" />
             Level Select

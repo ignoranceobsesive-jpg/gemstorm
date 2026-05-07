@@ -9,6 +9,69 @@ const BASE_CELL_SIZE = 48;
 const GAP = 4;
 const BASE_GRID_SIZE = BASE_CELL_SIZE * BOARD_SIZE + GAP * (BOARD_SIZE - 1);
 
+// ─── Candy Shape SVGs ─────────────────────────────────────────────
+function CandyShape({ type, cellSize }: { type: number; cellSize: number }) {
+  const size = cellSize * 0.55;
+  const center = cellSize / 2;
+
+  switch (type) {
+    case 0: // Lollipop - circle
+      return (
+        <circle cx={center} cy={center} r={size * 0.42} fill="white" opacity="0.9" />
+      );
+    case 1: // Gummy - diamond
+      return (
+        <rect
+          x={center - size * 0.3}
+          y={center - size * 0.3}
+          width={size * 0.6}
+          height={size * 0.6}
+          fill="white"
+          opacity="0.9"
+          rx={4}
+          transform={`rotate(45, ${center}, ${center})`}
+        />
+      );
+    case 2: // Chocolate - rounded square
+      return (
+        <rect
+          x={center - size * 0.32}
+          y={center - size * 0.32}
+          width={size * 0.64}
+          height={size * 0.64}
+          fill="white"
+          opacity="0.85"
+          rx={6}
+        />
+      );
+    case 3: // Cupcake - triangle
+      return (
+        <polygon
+          points={`${center},${center - size * 0.38} ${center - size * 0.35},${center + size * 0.3} ${center + size * 0.35},${center + size * 0.3}`}
+          fill="white"
+          opacity="0.9"
+        />
+      );
+    case 4: // Candy - hexagon
+      return (
+        <polygon
+          points={`${center},${center - size * 0.38} ${center + size * 0.33},${center - size * 0.19} ${center + size * 0.33},${center + size * 0.19} ${center},${center + size * 0.38} ${center - size * 0.33},${center + size * 0.19} ${center - size * 0.33},${center - size * 0.19}`}
+          fill="white"
+          opacity="0.9"
+        />
+      );
+    case 5: // Donut - star
+      return (
+        <g>
+          <circle cx={center} cy={center} r={size * 0.35} fill="white" opacity="0.85" />
+          <circle cx={center} cy={center} r={size * 0.15} fill="currentColor" opacity="0.3" />
+        </g>
+      );
+    default:
+      return null;
+  }
+}
+
 // ─── Gem Component ────────────────────────────────────────────────
 function Gem({
   type,
@@ -33,96 +96,105 @@ function Gem({
 }) {
   if (type === null) return <div className="w-full h-full" />;
 
-  const gem = GEM_COLORS[type];
+  const candy = GEM_COLORS[type];
 
   return (
     <motion.button
       layout
       onClick={onClick}
-      className="relative w-full h-full rounded-xl cursor-pointer focus:outline-none"
+      className="relative w-full h-full rounded-2xl cursor-pointer focus:outline-none"
       initial={isDropping ? { y: -dropDistance * (cellSize + GAP), opacity: 0.5 } : false}
       animate={{
-        scale: isMatched ? 0 : isSelected ? 1.1 : 1,
+        scale: isMatched ? 0 : isSelected ? 1.15 : 1,
         opacity: isMatched ? 0 : 1,
         y: 0,
+        rotate: isMatched ? 180 : 0,
       }}
-      exit={{ scale: 0, opacity: 0 }}
+      exit={{ scale: 0, opacity: 0, rotate: 180 }}
       transition={{
         type: 'spring',
         stiffness: 300,
         damping: 25,
         layout: { duration: 0.2 },
       }}
-      whileHover={{ scale: 1.08 }}
-      whileTap={{ scale: 0.92 }}
+      whileHover={{ scale: 1.1 }}
+      whileTap={{ scale: 0.9 }}
       style={{
-        background: `radial-gradient(circle at 35% 35%, ${gem.color}dd, ${gem.glow}aa, ${gem.glow}66)`,
+        background: `linear-gradient(135deg, ${candy.color}f0, ${candy.glow}dd)`,
         boxShadow: isSelected
-          ? `0 0 20px ${gem.color}88, 0 0 40px ${gem.color}44, inset 0 0 15px rgba(255,255,255,0.3)`
+          ? `0 0 16px ${candy.color}99, 0 0 32px ${candy.color}55, 0 4px 12px rgba(0,0,0,0.15)`
           : isHint
-            ? `0 0 12px ${gem.color}66, 0 0 24px ${gem.color}33`
-            : `0 2px 8px rgba(0,0,0,0.4), inset 0 1px 2px rgba(255,255,255,0.2)`,
+            ? `0 0 10px ${candy.color}77, 0 0 20px ${candy.color}44`
+            : `0 3px 8px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08)`,
         border: isSelected
-          ? `2px solid ${gem.color}`
+          ? `3px solid white`
           : isHint
-            ? `2px solid ${gem.color}88`
-            : `1px solid rgba(255,255,255,0.15)`,
+            ? `3px solid ${candy.color}aa`
+            : `2px solid rgba(255,255,255,0.5)`,
       }}
     >
-      {/* Inner shine */}
+      {/* Inner candy shape */}
+      <svg className="absolute inset-0 w-full h-full" viewBox={`0 0 ${cellSize} ${cellSize}`}>
+        <CandyShape type={type} cellSize={cellSize} />
+      </svg>
+
+      {/* Glossy shine */}
       <div
-        className="absolute inset-0.5 sm:inset-1 rounded-lg opacity-40"
+        className="absolute inset-x-1 top-1 h-[40%] rounded-t-xl opacity-50"
         style={{
-          background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,0.6), transparent 60%)`,
+          background: `linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0))`,
         }}
       />
 
       {/* Special indicator */}
       {special !== 'none' && (
-        <div className="absolute inset-0 flex items-center justify-center">
-          <SpecialIcon special={special} color={gem.color} />
+        <div className="absolute inset-0 flex items-center justify-center z-10">
+          <SpecialIcon special={special} color={candy.color} />
         </div>
       )}
 
       {/* Selected pulse ring */}
       {isSelected && (
         <motion.div
-          className="absolute -inset-0.5 sm:-inset-1 rounded-xl"
-          style={{ border: `2px solid ${gem.color}` }}
-          animate={{ opacity: [0.3, 0.8, 0.3] }}
-          transition={{ duration: 1, repeat: Infinity }}
+          className="absolute -inset-1 rounded-2xl"
+          style={{ border: `3px solid ${candy.color}`, boxShadow: `0 0 15px ${candy.color}88` }}
+          animate={{ opacity: [0.4, 1, 0.4], scale: [1, 1.05, 1] }}
+          transition={{ duration: 0.8, repeat: Infinity }}
         />
       )}
 
       {/* Hint pulse */}
       {isHint && !isSelected && (
         <motion.div
-          className="absolute -inset-0.5 sm:-inset-1 rounded-xl"
-          style={{ border: `2px solid ${gem.color}66` }}
-          animate={{ opacity: [0, 0.6, 0] }}
-          transition={{ duration: 1.5, repeat: Infinity }}
+          className="absolute -inset-1 rounded-2xl"
+          style={{ border: `2px solid ${candy.color}88` }}
+          animate={{ opacity: [0, 0.7, 0], scale: [1, 1.04, 1] }}
+          transition={{ duration: 1.2, repeat: Infinity }}
         />
       )}
     </motion.button>
   );
 }
 
-// ─── Special Gem Icon ─────────────────────────────────────────────
+// ─── Special Candy Icon ───────────────────────────────────────────
 function SpecialIcon({ special, color }: { special: SpecialType; color: string }) {
   switch (special) {
     case 'bomb':
       return (
-        <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center"
-          style={{ background: `radial-gradient(circle, #fff, ${color})` }}>
-          <span className="text-[8px] sm:text-[10px] font-black text-black">💣</span>
-        </div>
+        <motion.div
+          className="w-6 h-6 rounded-full flex items-center justify-center bg-white shadow-lg"
+          animate={{ scale: [1, 1.2, 1] }}
+          transition={{ duration: 0.6, repeat: Infinity }}
+        >
+          <span className="text-xs">💣</span>
+        </motion.div>
       );
     case 'lightning':
       return (
         <motion.div
-          className="text-sm sm:text-lg"
-          animate={{ rotate: [0, -10, 10, 0] }}
-          transition={{ duration: 0.5, repeat: Infinity }}
+          className="text-lg"
+          animate={{ rotate: [0, -15, 15, 0] }}
+          transition={{ duration: 0.4, repeat: Infinity }}
         >
           ⚡
         </motion.div>
@@ -130,10 +202,10 @@ function SpecialIcon({ special, color }: { special: SpecialType; color: string }
     case 'rainbow':
       return (
         <motion.div
-          className="w-4 h-4 sm:w-6 sm:h-6 rounded-full"
+          className="w-7 h-7 rounded-full shadow-lg"
           style={{
-            background: 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)',
-            boxShadow: '0 0 12px rgba(255,255,255,0.5)',
+            background: 'conic-gradient(#ff6b9d, #ffd43b, #51cf66, #339af0, #cc5de8, #ff6b9d)',
+            boxShadow: '0 0 15px rgba(255,255,255,0.6)',
           }}
           animate={{ rotate: 360 }}
           transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
@@ -141,7 +213,13 @@ function SpecialIcon({ special, color }: { special: SpecialType; color: string }
       );
     case 'cross':
       return (
-        <div className="text-sm sm:text-lg font-black text-white drop-shadow-lg">✦</div>
+        <motion.div
+          className="text-lg font-black text-white drop-shadow-lg"
+          animate={{ scale: [1, 1.3, 1] }}
+          transition={{ duration: 0.5, repeat: Infinity }}
+        >
+          ✦
+        </motion.div>
       );
     default:
       return null;
@@ -154,7 +232,7 @@ function ScorePopup({ popup, cellSize }: { popup: { value: number; combo: number
     <motion.div
       className="absolute pointer-events-none z-20 text-center"
       initial={{ opacity: 1, y: 0, scale: 0.5 }}
-      animate={{ opacity: 0, y: -60, scale: 1.2 }}
+      animate={{ opacity: 0, y: -70, scale: 1.3 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 1.2, ease: 'easeOut' }}
       style={{
@@ -162,16 +240,16 @@ function ScorePopup({ popup, cellSize }: { popup: { value: number; combo: number
         top: popup.y * (cellSize + GAP) + cellSize / 2,
       }}
     >
-      <div className={`font-black text-base sm:text-lg whitespace-nowrap ${
-        popup.combo >= 3 ? 'text-amber-300' : popup.combo >= 2 ? 'text-orange-300' : 'text-white'
+      <div className={`font-black text-lg sm:text-xl whitespace-nowrap ${
+        popup.combo >= 3 ? 'text-amber-500' : popup.combo >= 2 ? 'text-orange-500' : 'text-white'
       }`}
-        style={{ textShadow: '0 2px 8px rgba(0,0,0,0.8)' }}>
+        style={{ textShadow: '0 2px 8px rgba(0,0,0,0.3), 0 0 20px rgba(255,200,0,0.3)' }}>
         +{popup.value}
       </div>
       {popup.combo >= 2 && (
-        <div className="text-[10px] sm:text-xs font-bold text-amber-400"
-          style={{ textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
-          x{popup.combo} COMBO!
+        <div className="text-xs font-black text-amber-400"
+          style={{ textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>
+          🍬 x{popup.combo} COMBO!
         </div>
       )}
     </motion.div>
@@ -230,7 +308,7 @@ export default function GameBoard() {
       if (!containerRef.current) return;
       const parent = containerRef.current.parentElement;
       if (!parent) return;
-      const availW = parent.clientWidth - 32; // padding
+      const availW = parent.clientWidth - 32;
       const availH = parent.clientHeight - 32;
       const maxGrid = Math.min(availW, availH);
       const newCellSize = Math.floor((maxGrid - GAP * (BOARD_SIZE - 1)) / BOARD_SIZE);
@@ -261,37 +339,34 @@ export default function GameBoard() {
     <div ref={containerRef} className="flex items-center justify-center w-full h-full p-2 sm:p-4">
       <motion.div
         className="relative"
-        animate={screenShake ? {
-          x: [0, -4, 4, -2, 2, 0],
-        } : { x: 0 }}
+        animate={screenShake ? { x: [0, -3, 3, -2, 2, 0] } : { x: 0 }}
         transition={{ duration: 0.3 }}
-        style={{
-          width: gridSize,
-          height: gridSize,
-        }}
+        style={{ width: gridSize, height: gridSize }}
       >
-        {/* Background grid */}
+        {/* Board background - warm candy cream */}
         <div
-          className="absolute inset-0 rounded-2xl overflow-hidden"
+          className="absolute inset-0 rounded-3xl overflow-hidden"
           style={{
-            background: 'linear-gradient(135deg, rgba(15,10,40,0.9), rgba(5,5,20,0.95))',
-            border: '1px solid rgba(124,58,237,0.15)',
-            boxShadow: 'inset 0 0 40px rgba(0,0,0,0.5), 0 0 30px rgba(124,58,237,0.1)',
+            background: 'linear-gradient(135deg, #fff5f0, #fff0f5, #f0f0ff)',
+            border: '3px solid rgba(255,180,200,0.5)',
+            boxShadow: '0 8px 32px rgba(255,150,180,0.2), 0 2px 8px rgba(0,0,0,0.06), inset 0 0 60px rgba(255,200,220,0.15)',
           }}
         >
-          {/* Grid cells background */}
+          {/* Grid cells - subtle candy pattern */}
           {Array.from({ length: BOARD_SIZE }, (_, r) =>
             Array.from({ length: BOARD_SIZE }, (_, c) => (
               <div
                 key={`bg-${r}-${c}`}
-                className="absolute rounded-lg"
+                className="absolute rounded-xl"
                 style={{
-                  left: c * (cellSize + GAP),
-                  top: r * (cellSize + GAP),
-                  width: cellSize,
-                  height: cellSize,
-                  background: 'rgba(255,255,255,0.02)',
-                  border: '1px solid rgba(255,255,255,0.03)',
+                  left: c * (cellSize + GAP) + 1,
+                  top: r * (cellSize + GAP) + 1,
+                  width: cellSize - 2,
+                  height: cellSize - 2,
+                  background: (r + c) % 2 === 0
+                    ? 'rgba(255,200,220,0.15)'
+                    : 'rgba(200,200,255,0.12)',
+                  border: '1px solid rgba(255,180,200,0.1)',
                 }}
               />
             ))
@@ -340,17 +415,17 @@ export default function GameBoard() {
         <AnimatePresence>
           {combo >= 2 && (
             <motion.div
-              className="absolute -top-8 left-1/2 -translate-x-1/2 pointer-events-none"
+              className="absolute -top-10 left-1/2 -translate-x-1/2 pointer-events-none"
               initial={{ opacity: 0, scale: 0.5, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.5 }}
             >
-              <div className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-full font-black text-xs sm:text-sm tracking-wider ${
-                combo >= 4 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
-                combo >= 3 ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40' :
-                'bg-purple-500/20 text-purple-300 border border-purple-500/40'
+              <div className={`px-4 py-2 rounded-full font-black text-sm tracking-wider shadow-lg ${
+                combo >= 4 ? 'bg-gradient-to-r from-amber-400 to-orange-400 text-white' :
+                combo >= 3 ? 'bg-gradient-to-r from-orange-400 to-pink-400 text-white' :
+                'bg-gradient-to-r from-pink-400 to-purple-400 text-white'
               }`}>
-                {combo >= 5 ? '🔥 MEGA COMBO' : combo >= 4 ? '⚡ SUPER COMBO' : combo >= 3 ? '✨ GREAT COMBO' : '💫 COMBO'} x{combo}
+                {combo >= 5 ? '🔥 MEGA COMBO' : combo >= 4 ? '⚡ SUPER COMBO' : combo >= 3 ? '✨ GREAT COMBO' : '🍬 SWEET COMBO'} x{combo}
               </div>
             </motion.div>
           )}
@@ -366,12 +441,12 @@ export default function GameBoard() {
               exit={{ opacity: 0 }}
             >
               <motion.div
-                className="px-6 py-3 rounded-2xl bg-purple-950/80 border border-purple-500/40 backdrop-blur-md"
+                className="px-6 py-3 rounded-2xl bg-white/90 border-2 border-pink-300 shadow-xl backdrop-blur-sm"
                 initial={{ scale: 0.5, y: 10 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.5, y: -10 }}
               >
-                <p className="text-purple-200 font-black text-lg tracking-wider">🔀 No Moves — Shuffling!</p>
+                <p className="text-pink-500 font-black text-lg tracking-wider">🔀 No Moves — Shuffling!</p>
               </motion.div>
             </motion.div>
           )}

@@ -1,11 +1,11 @@
-// ─── Gem Types ─────────────────────────────────────────────────────
+// ─── Candy Types 🍬🍭🍰 ────────────────────────────────────────────
 export const GEM_COLORS = [
-  { id: 'ruby',     color: '#ef4444', glow: '#dc2626', gradient: 'from-red-500 to-red-700',     emoji: '🔴', label: 'Ruby' },
-  { id: 'sapphire', color: '#3b82f6', glow: '#2563eb', gradient: 'from-blue-500 to-blue-700',   emoji: '🔵', label: 'Sapphire' },
-  { id: 'emerald',  color: '#22c55e', glow: '#16a34a', gradient: 'from-green-500 to-green-700', emoji: '🟢', label: 'Emerald' },
-  { id: 'topaz',    color: '#eab308', glow: '#ca8a04', gradient: 'from-yellow-400 to-yellow-600', emoji: '🟡', label: 'Topaz' },
-  { id: 'amethyst', color: '#a855f7', glow: '#9333ea', gradient: 'from-purple-500 to-purple-700', emoji: '🟣', label: 'Amethyst' },
-  { id: 'diamond',  color: '#06b6d4', glow: '#0891b2', gradient: 'from-cyan-400 to-cyan-600',   emoji: '💎', label: 'Diamond' },
+  { id: 'lollipop',  color: '#ff6b9d', glow: '#ff3d7f', gradient: 'from-pink-400 to-rose-500',    emoji: '🍭', label: 'Lollipop',  shape: 'circle' },
+  { id: 'gummy',     color: '#51cf66', glow: '#37b24d', gradient: 'from-green-400 to-emerald-500', emoji: '🍬', label: 'Gummy',     shape: 'diamond' },
+  { id: 'chocolate', color: '#ff922b', glow: '#f76707', gradient: 'from-orange-400 to-amber-500',  emoji: '🍫', label: 'Chocolate', shape: 'square' },
+  { id: 'cupcake',   color: '#cc5de8', glow: '#ae3ec9', gradient: 'from-purple-400 to-fuchsia-500',emoji: '🧁', label: 'Cupcake',   shape: 'triangle' },
+  { id: 'candy',     color: '#339af0', glow: '#1c7ed6', gradient: 'from-blue-400 to-sky-500',      emoji: '🍬', label: 'Candy',     shape: 'hexagon' },
+  { id: 'donut',     color: '#ffd43b', glow: '#fab005', gradient: 'from-yellow-300 to-amber-400',  emoji: '🍩', label: 'Donut',     shape: 'star' },
 ] as const;
 
 export type GemType = 0 | 1 | 2 | 3 | 4 | 5;
@@ -14,14 +14,14 @@ export type SpecialType = 'none' | 'bomb' | 'lightning' | 'rainbow' | 'cross';
 
 export interface Cell {
   id: string;
-  type: GemType | null;      // null = empty cell
+  type: GemType | null;
   special: SpecialType;
   row: number;
   col: number;
   isMatched: boolean;
-  isNew: boolean;             // just fell in from top
-  isDropping: boolean;        // animation flag
-  dropDistance: number;        // how many cells it dropped
+  isNew: boolean;
+  isDropping: boolean;
+  dropDistance: number;
 }
 
 export interface LevelDef {
@@ -31,26 +31,26 @@ export interface LevelDef {
   moves: number;
   boardSize: number;
   description: string;
-  unlockScore?: number;       // score needed from previous levels to unlock
+  emoji: string;
 }
 
 export const LEVELS: LevelDef[] = [
-  { id: 1, name: 'First Light',     targetScore: 800,   moves: 25, boardSize: 8, description: 'Reach 800 points to advance' },
-  { id: 2, name: 'Cascade',         targetScore: 1500,  moves: 22, boardSize: 8, description: 'Chain reactions are key!' },
-  { id: 3, name: 'Storm Front',     targetScore: 2500,  moves: 20, boardSize: 8, description: 'The gems grow restless' },
-  { id: 4, name: 'Thunder Strike',  targetScore: 3500,  moves: 18, boardSize: 8, description: 'Lightning gems appear!' },
-  { id: 5, name: 'Gem Rain',        targetScore: 5000,  moves: 18, boardSize: 8, description: 'Match fast, score big' },
-  { id: 6, name: 'Prism Surge',     targetScore: 6500,  moves: 16, boardSize: 8, description: 'Special gems everywhere' },
-  { id: 7, name: 'Void Rift',       targetScore: 8000,  moves: 15, boardSize: 8, description: 'The void hungers for gems' },
-  { id: 8, name: 'Chromatic Fury',  targetScore: 10000, moves: 15, boardSize: 8, description: 'A rainbow of destruction' },
-  { id: 9, name: 'Inferno',         targetScore: 12000, moves: 14, boardSize: 8, description: 'The board blazes with power' },
-  { id: 10, name: 'Gemstorm',       targetScore: 15000, moves: 12, boardSize: 8, description: 'The ultimate challenge' },
+  { id: 1,  name: 'Candy Lane',       targetScore: 800,   moves: 25, boardSize: 8, description: 'A sweet beginning!',            emoji: '🍬' },
+  { id: 2,  name: 'Sugar Rush',       targetScore: 1500,  moves: 22, boardSize: 8, description: 'Chain those candies!',          emoji: '🏃' },
+  { id: 3,  name: 'Gummy Falls',      targetScore: 2500,  moves: 20, boardSize: 8, description: 'The gummies are falling!',      emoji: '🌊' },
+  { id: 4,  name: 'Choco Mountain',   targetScore: 3500,  moves: 18, boardSize: 8, description: 'Special candies appear!',       emoji: '🏔️' },
+  { id: 5,  name: 'Rainbow Swirl',    targetScore: 5000,  moves: 18, boardSize: 8, description: 'Match fast, score big!',         emoji: '🌈' },
+  { id: 6,  name: 'Cupcake Carnival', targetScore: 6500,  moves: 16, boardSize: 8, description: 'Sweet treats everywhere!',       emoji: '🎪' },
+  { id: 7,  name: 'Donut Dream',      targetScore: 8000,  moves: 15, boardSize: 8, description: 'A delicious challenge!',         emoji: '🍩' },
+  { id: 8,  name: 'Lollipop Lane',    targetScore: 10000, moves: 15, boardSize: 8, description: 'Candy chaos unleashed!',         emoji: '🍭' },
+  { id: 9,  name: 'Fudge Frenzy',     targetScore: 12000, moves: 14, boardSize: 8, description: 'The ultimate sugar rush!',       emoji: '🔥' },
+  { id: 10, name: 'Sugar Paradise',   targetScore: 15000, moves: 12, boardSize: 8, description: 'The sweetest challenge ever!',   emoji: '👑' },
 ];
 
 export type GamePhase = 'menu' | 'levelSelect' | 'playing' | 'animating' | 'levelComplete' | 'gameOver';
 
 export interface MatchGroup {
-  cells: number[];       // indices of matched cells
+  cells: number[];
   isHorizontal: boolean;
   length: number;
 }
@@ -78,8 +78,8 @@ export const BOARD_SIZE = 8;
 export const NUM_GEM_TYPES = 6;
 
 // Scoring
-export const BASE_SCORE = 50;        // per gem in a match
-export const COMBO_MULTIPLIER = 0.5; // extra per cascade level
+export const BASE_SCORE = 50;
+export const COMBO_MULTIPLIER = 0.5;
 export const BOMB_BONUS = 100;
 export const LIGHTNING_BONUS = 150;
 export const CROSS_BONUS = 200;
