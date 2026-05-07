@@ -1,11 +1,11 @@
 // ─── Candy Types 🍬🍭🍰 ────────────────────────────────────────────
 export const GEM_COLORS = [
-  { id: 'lollipop',  color: '#ff6b9d', glow: '#ff3d7f', gradient: 'from-pink-400 to-rose-500',    emoji: '🍭', label: 'Lollipop',  shape: 'circle' },
-  { id: 'gummy',     color: '#51cf66', glow: '#37b24d', gradient: 'from-green-400 to-emerald-500', emoji: '🍬', label: 'Gummy',     shape: 'diamond' },
-  { id: 'chocolate', color: '#ff922b', glow: '#f76707', gradient: 'from-orange-400 to-amber-500',  emoji: '🍫', label: 'Chocolate', shape: 'square' },
-  { id: 'cupcake',   color: '#cc5de8', glow: '#ae3ec9', gradient: 'from-purple-400 to-fuchsia-500',emoji: '🧁', label: 'Cupcake',   shape: 'triangle' },
-  { id: 'candy',     color: '#339af0', glow: '#1c7ed6', gradient: 'from-blue-400 to-sky-500',      emoji: '🍬', label: 'Candy',     shape: 'hexagon' },
-  { id: 'donut',     color: '#ffd43b', glow: '#fab005', gradient: 'from-yellow-300 to-amber-400',  emoji: '🍩', label: 'Donut',     shape: 'star' },
+  { id: 'lollipop',  color: '#ff6b9d', glow: '#ff3d7f', gradient: 'from-pink-400 to-rose-500',    emoji: '🍭', label: 'Lollipop' },
+  { id: 'gummy',     color: '#51cf66', glow: '#37b24d', gradient: 'from-green-400 to-emerald-500', emoji: '🍏', label: 'Gummy' },
+  { id: 'chocolate', color: '#ff922b', glow: '#f76707', gradient: 'from-orange-400 to-amber-500',  emoji: '🍫', label: 'Chocolate' },
+  { id: 'cupcake',   color: '#cc5de8', glow: '#ae3ec9', gradient: 'from-purple-400 to-fuchsia-500',emoji: '🧁', label: 'Cupcake' },
+  { id: 'candy',     color: '#339af0', glow: '#1c7ed6', gradient: 'from-blue-400 to-sky-500',      emoji: '🍬', label: 'Candy' },
+  { id: 'donut',     color: '#ffd43b', glow: '#fab005', gradient: 'from-yellow-300 to-amber-400',  emoji: '🍩', label: 'Donut' },
 ] as const;
 
 export type GemType = 0 | 1 | 2 | 3 | 4 | 5;
