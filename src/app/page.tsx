@@ -8,8 +8,6 @@ import GameBoard from '@/components/match3/GameBoard';
 import ScorePanel from '@/components/match3/ScorePanel';
 import LevelCompleteScreen from '@/components/match3/LevelCompleteScreen';
 import GameOverScreen from '@/components/match3/GameOverScreen';
-import { getChapterForLevel } from '@/game/match3/types';
-import { motion, AnimatePresence } from 'framer-motion';
 
 // ─── Game Screen (Board + Score Panel) ────────────────────────────
 function GameScreen() {
@@ -32,11 +30,9 @@ function GameScreen() {
         <ScorePanel />
       </div>
 
-      {/* Overlays */}
-      <AnimatePresence>
-        {phase === 'levelComplete' && <LevelCompleteScreen />}
-        {phase === 'gameOver' && <GameOverScreen />}
-      </AnimatePresence>
+      {/* Overlays - rendered as fixed position inside the game screen */}
+      {phase === 'levelComplete' && <LevelCompleteScreen />}
+      {phase === 'gameOver' && <GameOverScreen />}
     </div>
   );
 }
@@ -47,54 +43,10 @@ export default function Home() {
 
   return (
     <main className="w-full min-h-screen" style={{ background: '#050510' }}>
-      <AnimatePresence mode="wait">
-        {phase === 'menu' && (
-          <motion.div
-            key="title"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <TitleScreen />
-          </motion.div>
-        )}
-
-        {phase === 'levelSelect' && (
-          <motion.div
-            key="levels"
-            initial={{ opacity: 0, x: 50 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -50 }}
-            transition={{ duration: 0.3 }}
-          >
-            <LevelSelect />
-          </motion.div>
-        )}
-
-        {(phase === 'playing' || phase === 'animating') && (
-          <motion.div
-            key="game"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <GameScreen />
-          </motion.div>
-        )}
-
-        {(phase === 'levelComplete' || phase === 'gameOver') && (
-          <motion.div
-            key="game-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.3 }}
-          >
-            <GameScreen />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {phase === 'menu' && <TitleScreen />}
+      {phase === 'levelSelect' && <LevelSelect />}
+      {(phase === 'playing' || phase === 'animating') && <GameScreen />}
+      {(phase === 'levelComplete' || phase === 'gameOver') && <GameScreen />}
     </main>
   );
 }
