@@ -103,8 +103,8 @@ export interface Cell {
   isNew: boolean;
   isDropping: boolean;
   dropDistance: number;
-  isBossTile: boolean;   // Boss gem tile - damages boss when matched nearby
-  isCorrupted: boolean;  // Void corruption - spreads if not cleared
+  isBossTile: boolean;
+  isCorrupted: boolean;
 }
 
 export interface LevelDef {
@@ -125,25 +125,15 @@ export interface LevelDef {
 
 // ─── Generate 100 Levels ────────────────────────────────────────────
 const LEVEL_NAMES: string[][] = [
-  // Chapter 1: Thunder Grove
   ['Spark Strike', 'Volt Vibe', 'Thunder Clash', 'Storm Surge', 'Blaze Burst', 'Shock Wave', 'Lightning Link', 'Power Pulse', 'Rampage Rush', 'Thunder Lord'],
-  // Chapter 2: Inferno Beach
   ['Heat Wave', 'Blaze Run', 'Magma Mix', 'Ember Echo', 'Fire Fury', 'Scorch Sync', 'Flame Fist', 'Ash Assault', 'Inferno Impact', 'Blaze Boss'],
-  // Chapter 3: Storm Ridge
   ['Downpour', 'Thunder Crack', 'Flood Force', 'Tempest Twin', 'Rain Rage', 'Lightning Lord', 'Cloudburst', 'Storm Sync', 'Gale Crash', 'Storm King'],
-  // Chapter 4: Ember Woods
   ['Fire Fall', 'Crimson Arc', 'Blaze Blend', 'Ash Ambush', 'Ember Edge', 'Scorch Strike', 'Flame Front', 'Blaze Boss', 'Inferno Iron', 'Wildfire'],
-  // Chapter 5: Frost Peak
   ['Ice Impact', 'Frost Force', 'Blizzard Blitz', 'Glacier Gale', 'Hail Storm', 'Arctic Assault', 'Freeze Frame', 'Permafrost', 'Cold Crush', 'Frost King'],
-  // Chapter 6: Neon City
   ['Pixel Pop', 'Glitch Grid', 'Circuit Sync', 'Byte Burst', 'Laser Link', 'Holo Hype', 'Pulse Power', 'Matrix Match', 'Vibe Vector', 'Neon Nova'],
-  // Chapter 7: Candy Warzone
   ['Sugar Spike', 'Warpath', 'Combat Clash', 'Caramel Crush', 'Warfare Mix', 'Battle Blitz', 'Siege Storm', 'Warfront', 'Onslaught', 'Warlord Crown'],
-  // Chapter 8: Crystal Caves
   ['Gem Glint', 'Shard Shift', 'Prism Pulse', 'Quartz Quest', 'Diamond Dash', 'Opal Orbit', 'Sapphire Sync', 'Ruby Rush', 'Emerald Echo', 'Crystal King'],
-  // Chapter 9: Void Realm
   ['Void Strike', 'Arcane Array', 'Rune Rush', 'Enchant Edge', 'Dark Charm', 'Hex Harmony', 'Shadow Wave', 'Sorcery Sync', 'Void Master', 'Abyss Lord'],
-  // Chapter 10: Cosmic Abyss
   ['Star Shift', 'Nebula Net', 'Comet Chain', 'Orbit Order', 'Galaxy Grid', 'Pulsar Pop', 'Quasar Quest', 'Void Vortex', 'Supernova Sync', 'Cosmic Overlord'],
 ];
 
@@ -162,7 +152,6 @@ const LEVEL_DESCS: string[][] = [
   ['Shift the stars!', 'Net the nebula!', 'Chain comets!', 'Order the orbit!', 'Grid the galaxy!', 'Pop the pulsar!', 'Quest the quasar!', 'Vortex the void!', 'Sync supernova!', 'OVERLORD!'],
 ];
 
-// Boss definitions for every 10th level
 const BOSSES = [
   { name: 'Thunder Titan', emoji: '👹', hp: 800 },
   { name: 'Inferno Drake', emoji: '🐉', hp: 1200 },
@@ -203,8 +192,10 @@ for (let ch = 0; ch < 10; ch++) {
   }
 }
 
-export type GamePhase = 'menu' | 'levelSelect' | 'playing' | 'animating' | 'levelComplete' | 'gameOver';
+// ─── Game Phase (EXPANDED) ──────────────────────────────────────────
+export type GamePhase = 'menu' | 'levelSelect' | 'playing' | 'animating' | 'levelComplete' | 'gameOver' | 'aquarium' | 'shop' | 'gameFinished';
 
+// ─── Match Types ────────────────────────────────────────────────────
 export interface MatchGroup {
   cells: number[];
   isHorizontal: boolean;
@@ -230,7 +221,6 @@ export interface Particle {
   size: number;
 }
 
-// Weather/season particle for background
 export interface WeatherParticle {
   id: number;
   x: number;
@@ -245,8 +235,6 @@ export interface WeatherParticle {
 
 export const BOARD_SIZE = 8;
 export const NUM_GEM_TYPES = 6;
-
-// Scoring
 export const BASE_SCORE = 50;
 export const COMBO_MULTIPLIER = 0.5;
 export const BOMB_BONUS = 100;
@@ -254,17 +242,15 @@ export const LIGHTNING_BONUS = 150;
 export const CROSS_BONUS = 200;
 export const RAINBOW_BONUS = 300;
 
-// ─── UNIQUE FEATURE: Power-Up System ──────────────────────────────
+// ─── Power-Up System ───────────────────────────────────────────────
 export type PowerUpType = 'hammer' | 'shuffle' | 'extraMoves';
 export const POWER_UPS: Record<PowerUpType, { name: string; emoji: string; description: string; cost: number }> = {
-  hammer: { name: 'Storm Hammer', emoji: '🔨', description: 'Destroy any gem on the board', cost: 3 },
-  shuffle: { name: 'Thunder Shuffle', emoji: '🔀', description: 'Reshuffle the entire board', cost: 2 },
-  extraMoves: { name: 'Extra Moves', emoji: '➕', description: 'Add 5 extra moves', cost: 4 },
+  hammer: { name: 'Storm Hammer', emoji: '🔨', description: 'Destroy any gem on the board', cost: 50 },
+  shuffle: { name: 'Thunder Shuffle', emoji: '🔀', description: 'Reshuffle the entire board', cost: 30 },
+  extraMoves: { name: 'Extra Moves', emoji: '➕', description: 'Add 5 extra moves', cost: 80 },
 };
 
-// ─── UNIQUE FEATURE: Gem Forge Combos ─────────────────────────────
-export type ForgeComboType = 'megaBomb' | 'thunderStorm' | 'chainNova' | 'amplifiedCross' | 'targetedRainbow' | 'annihilate';
-
+// ─── Gem Forge Combos ──────────────────────────────────────────────
 export const FORGE_COMBOS: Record<string, { name: string; emoji: string; description: string }> = {
   'bomb+bomb': { name: 'MEGA BOMB', emoji: '💥', description: 'Massive 5×5 explosion!' },
   'lightning+lightning': { name: 'THUNDERSTORM', emoji: '⛈️', description: 'Clears 2 rows + 2 columns!' },
@@ -280,13 +266,12 @@ export function getForgeComboKey(s1: SpecialType, s2: SpecialType): string | nul
   if (s1 === 'rainbow' || s2 === 'rainbow') return 'rainbow+any';
   const sorted = [s1, s2].sort().join('+');
   if (FORGE_COMBOS[sorted]) return sorted;
-  // Try reverse
   const reverse = [s2, s1].sort().join('+');
   if (FORGE_COMBOS[reverse]) return reverse;
   return null;
 }
 
-// ─── UNIQUE FEATURE: Daily Challenge ──────────────────────────────
+// ─── Daily Challenge ───────────────────────────────────────────────
 export interface DailyChallenge {
   seed: number;
   date: string;
@@ -296,14 +281,13 @@ export interface DailyChallenge {
   modifierDesc: string;
   targetScore: number;
   moves: number;
-  reward: number; // power-up coins
+  reward: number;
 }
 
 export function getDailyChallenge(): DailyChallenge {
   const today = new Date();
   const dateStr = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
   const seed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
-
   const modifiers = [
     { name: 'Frenzy Start', modifier: 'frenzyStart', modifierDesc: 'Frenzy Mode starts active!', emoji: '🔥' },
     { name: 'Bomb Rain', modifier: 'bombRain', modifierDesc: 'Bombs drop every 3 moves!', emoji: '💣' },
@@ -311,31 +295,21 @@ export function getDailyChallenge(): DailyChallenge {
     { name: 'Fewer Types', modifier: 'fewerTypes', modifierDesc: 'Only 4 gem types on board!', emoji: '💎' },
     { name: 'Shuffle Zone', modifier: 'shuffleZone', modifierDesc: 'Board reshuffles every 5 moves!', emoji: '🔀' },
   ];
-
   const modIdx = seed % modifiers.length;
   const mod = modifiers[modIdx];
-
   return {
-    seed,
-    date: dateStr,
-    name: `Daily: ${mod.name}`,
-    emoji: mod.emoji,
-    modifier: mod.modifier,
-    modifierDesc: mod.modifierDesc,
-    targetScore: 3000 + (seed % 5) * 500,
-    moves: 20 + (seed % 3) * 3,
-    reward: 2,
+    seed, date: dateStr, name: `Daily: ${mod.name}`, emoji: mod.emoji,
+    modifier: mod.modifier, modifierDesc: mod.modifierDesc,
+    targetScore: 3000 + (seed % 5) * 500, moves: 20 + (seed % 3) * 3, reward: 2,
   };
 }
 
-// Helper to get chapter for a level
 export function getChapterForLevel(levelId: number): Chapter {
   const level = LEVELS.find(l => l.id === levelId);
   const chapterId = level?.chapterId ?? 1;
   return CHAPTERS.find(c => c.id === chapterId) ?? CHAPTERS[0];
 }
 
-// Helper to get season particle type
 export function getSeasonParticleType(season: Season): WeatherParticle['type'] {
   switch (season) {
     case 'spring': return 'spark';
@@ -351,44 +325,258 @@ export function getSeasonParticleType(season: Season): WeatherParticle['type'] {
   }
 }
 
-// Character messages - edgy/action style
-export const CHARACTER_MESSAGES = {
+// ═════════════════════════════════════════════════════════════════════
+// ─── NEW: COIN & CURRENCY SYSTEM ────────────────────────────────────
+// ═════════════════════════════════════════════════════════════════════
+
+export interface CoinPack {
+  id: string;
+  name: string;
+  emoji: string;
+  coins: number;
+  price: number; // real money in cents (simulated)
+  bonus: number;  // extra coins
+  popular?: boolean;
+  bestValue?: boolean;
+}
+
+export const COIN_PACKS: CoinPack[] = [
+  { id: 'starter', name: 'Starter Pouch', emoji: '👛', coins: 100, price: 99, bonus: 0 },
+  { id: 'silver', name: 'Silver Sack', emoji: '💰', coins: 500, price: 399, bonus: 50, popular: true },
+  { id: 'gold', name: 'Gold Chest', emoji: '🏦', coins: 1500, price: 999, bonus: 300, bestValue: true },
+  { id: 'diamond', name: 'Diamond Vault', emoji: '💎', coins: 5000, price: 2999, bonus: 1500 },
+];
+
+// ═════════════════════════════════════════════════════════════════════
+// ─── NEW: AQUARIUM SYSTEM ───────────────────────────────────────────
+// ═════════════════════════════════════════════════════════════════════
+
+export type AquariumItemType = 'fish' | 'decoration' | 'skull' | 'candy' | 'plant' | 'treasure' | 'companion';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+export interface AquariumItemDef {
+  id: string;
+  type: AquariumItemType;
+  name: string;
+  emoji: string;
+  cost: number;
+  coinIncome: number;  // coins per minute when in tank
+  rarity: Rarity;
+  description: string;
+  size: 'small' | 'medium' | 'large';
+}
+
+export interface OwnedAquariumItem {
+  uid: string;
+  itemId: string;
+  x: number;
+  y: number;
+  facingRight: boolean;
+  speed: number;
+  boughtAt: number;
+}
+
+export const AQUARIUM_ITEMS: AquariumItemDef[] = [
+  // Fish - Common
+  { id: 'goldfish', type: 'fish', name: 'Goldie', emoji: '🐟', cost: 50, coinIncome: 1, rarity: 'common', description: 'A classic golden fish!', size: 'small' },
+  { id: 'bluefish', type: 'fish', name: 'Azure', emoji: '🐠', cost: 80, coinIncome: 1.5, rarity: 'common', description: 'A shimmering blue swimmer', size: 'small' },
+  { id: 'puffer', type: 'fish', name: 'Puff Daddy', emoji: '🐡', cost: 120, coinIncome: 2, rarity: 'common', description: 'Don\'t make him angry!', size: 'medium' },
+  // Fish - Rare
+  { id: 'shark', type: 'fish', name: 'Finneas', emoji: '🦈', cost: 300, coinIncome: 5, rarity: 'rare', description: 'Tiny but fierce!', size: 'large' },
+  { id: 'dolphin', type: 'fish', name: 'Splash', emoji: '🐬', cost: 400, coinIncome: 6, rarity: 'rare', description: 'Playful and profitable!', size: 'large' },
+  { id: 'whale', type: 'fish', name: 'Moby', emoji: '🐋', cost: 500, coinIncome: 8, rarity: 'rare', description: 'Gentle giant of the deep', size: 'large' },
+  // Fish - Epic
+  { id: 'octopus', type: 'fish', name: 'Inky', emoji: '🐙', cost: 800, coinIncome: 12, rarity: 'epic', description: '8 arms of profit!', size: 'large' },
+  { id: 'turtle', type: 'fish', name: 'Shelly', emoji: '🐢', cost: 600, coinIncome: 10, rarity: 'epic', description: 'Slow but steady income', size: 'medium' },
+  // Fish - Legendary
+  { id: 'dragon_fish', type: 'fish', name: 'Draco', emoji: '🐉', cost: 2000, coinIncome: 25, rarity: 'legendary', description: 'The mythical sea dragon!', size: 'large' },
+  { id: 'mermaid', type: 'fish', name: 'Aria', emoji: '🧜', cost: 3000, coinIncome: 40, rarity: 'legendary', description: 'Enchanting wealth!', size: 'large' },
+
+  // Skulls
+  { id: 'skull_red', type: 'skull', name: 'Crimson Skull', emoji: '💀', cost: 150, coinIncome: 3, rarity: 'common', description: 'Spooky but profitable!', size: 'small' },
+  { id: 'skull_pirate', type: 'skull', name: 'Pirate Bones', emoji: '☠️', cost: 400, coinIncome: 7, rarity: 'rare', description: 'Arrr, treasure awaits!', size: 'medium' },
+  { id: 'skull_cyber', type: 'skull', name: 'Cyber Skull', emoji: '👾', cost: 1000, coinIncome: 15, rarity: 'epic', description: 'Digital doom = digital coins', size: 'medium' },
+
+  // Candy Decorations
+  { id: 'candy_cane', type: 'candy', name: 'Candy Cane', emoji: '🍬', cost: 60, coinIncome: 0.5, rarity: 'common', description: 'Sweet decoration!', size: 'small' },
+  { id: 'lollipop_deco', type: 'candy', name: 'Giant Lollipop', emoji: '🍭', cost: 100, coinIncome: 1, rarity: 'common', description: 'Lick your way to riches', size: 'medium' },
+  { id: 'cupcake_deco', type: 'candy', name: 'Frosty Cupcake', emoji: '🧁', cost: 200, coinIncome: 2, rarity: 'rare', description: 'Delicious and decorative', size: 'small' },
+  { id: 'donut_deco', type: 'candy', name: 'Golden Donut', emoji: '🍩', cost: 350, coinIncome: 4, rarity: 'rare', description: 'Sprinkle-covered wealth', size: 'medium' },
+  { id: 'chocolate_fountain', type: 'candy', name: 'Choco Falls', emoji: '🍫', cost: 700, coinIncome: 8, rarity: 'epic', description: 'A chocolate waterfall!', size: 'large' },
+
+  // Plants
+  { id: 'seaweed', type: 'plant', name: 'Wavy Weed', emoji: '🌿', cost: 30, coinIncome: 0.3, rarity: 'common', description: 'Gentle green waves', size: 'small' },
+  { id: 'coral', type: 'plant', name: 'Coral Reef', emoji: '🪸', cost: 150, coinIncome: 2, rarity: 'common', description: 'Colorful and alive!', size: 'medium' },
+  { id: 'mushroom', type: 'plant', name: 'Glow Shroom', emoji: '🍄', cost: 300, coinIncome: 4, rarity: 'rare', description: 'Eerie glow, shiny coins', size: 'small' },
+  { id: 'cherry_tree', type: 'plant', name: 'Sakura Tree', emoji: '🌸', cost: 600, coinIncome: 7, rarity: 'epic', description: 'Beautiful blossoms of wealth', size: 'large' },
+
+  // Treasure
+  { id: 'chest', type: 'treasure', name: 'Treasure Chest', emoji: '📦', cost: 200, coinIncome: 3, rarity: 'common', description: 'What\'s inside?', size: 'medium' },
+  { id: 'pearl', type: 'treasure', name: 'Giant Pearl', emoji: '🫧', cost: 500, coinIncome: 6, rarity: 'rare', description: 'Lustrous and valuable', size: 'small' },
+  { id: 'crown', type: 'treasure', name: 'Sea Crown', emoji: '👑', cost: 1500, coinIncome: 20, rarity: 'epic', description: 'Rule the ocean!', size: 'medium' },
+  { id: 'gem_treasure', type: 'treasure', name: 'Ocean Gem', emoji: '💎', cost: 5000, coinIncome: 60, rarity: 'legendary', description: 'The rarest treasure of all!', size: 'large' },
+
+  // Companions
+  { id: 'crab', type: 'companion', name: 'Pinchy', emoji: '🦀', cost: 80, coinIncome: 1.5, rarity: 'common', description: 'Side-walking buddy!', size: 'small' },
+  { id: 'starfish', type: 'companion', name: 'Starry', emoji: '⭐', cost: 120, coinIncome: 2, rarity: 'common', description: 'A star of the tank', size: 'small' },
+  { id: 'snail', type: 'companion', name: 'Speedy', emoji: '🐌', cost: 200, coinIncome: 3, rarity: 'rare', description: 'Not as slow as you think!', size: 'small' },
+  { id: 'squid', type: 'companion', name: 'Squiggles', emoji: '🦑', cost: 500, coinIncome: 6, rarity: 'rare', description: 'Ink-redible companion!', size: 'medium' },
+  { id: 'lobster', type: 'companion', name: 'Clawdia', emoji: '🦞', cost: 800, coinIncome: 10, rarity: 'epic', description: 'Fancy and fierce!', size: 'medium' },
+  { id: 'shrimp', type: 'companion', name: 'Popcorn', emoji: '🦐', cost: 150, coinIncome: 2.5, rarity: 'common', description: 'Tiny but mighty!', size: 'small' },
+];
+
+export const AQUARIUM_THEMES = [
+  { id: 'ocean', name: 'Deep Ocean', emoji: '🌊', bg: 'linear-gradient(180deg, #001a33 0%, #003366 30%, #004080 60%, #001a33 100%)', cost: 0 },
+  { id: 'neon', name: 'Neon Reef', emoji: '🌃', bg: 'linear-gradient(180deg, #0a001a 0%, #1a0040 30%, #2a0060 60%, #0a001a 100%)', cost: 500 },
+  { id: 'candy', name: 'Sugar Sea', emoji: '🍬', bg: 'linear-gradient(180deg, #1a001a 0%, #330033 30%, #4d004d 60%, #1a001a 100%)', cost: 800 },
+  { id: 'volcano', name: 'Magma Depths', emoji: '🌋', bg: 'linear-gradient(180deg, #1a0500 0%, #331000 30%, #4d1a00 60%, #1a0500 100%)', cost: 1200 },
+  { id: 'cosmic', name: 'Star Ocean', emoji: '🪐', bg: 'linear-gradient(180deg, #050510 0%, #0a0a30 30%, #0f0f50 60%, #050510 100%)', cost: 2000 },
+];
+
+// ═════════════════════════════════════════════════════════════════════
+// ─── NEW: SHOP SYSTEM ───────────────────────────────────────────────
+// ═════════════════════════════════════════════════════════════════════
+
+export interface ShopItemDef {
+  id: string;
+  category: 'powerUp' | 'special' | 'coinPack' | 'starter';
+  name: string;
+  emoji: string;
+  cost: number;
+  costType: 'coins' | 'ad';
+  description: string;
+  quantity: number;
+  rarity: Rarity;
+}
+
+export const SHOP_ITEMS: ShopItemDef[] = [
+  // Power-Ups
+  { id: 'shop_hammer', category: 'powerUp', name: 'Storm Hammer ×3', emoji: '🔨', cost: 120, costType: 'coins', description: '3 hammers to smash gems!', quantity: 3, rarity: 'common' },
+  { id: 'shop_shuffle', category: 'powerUp', name: 'Thunder Shuffle ×3', emoji: '🔀', cost: 80, costType: 'coins', description: '3 board reshuffles!', quantity: 3, rarity: 'common' },
+  { id: 'shop_extraMoves', category: 'powerUp', name: 'Extra Moves ×3', emoji: '➕', cost: 200, costType: 'coins', description: '3 extra move packs!', quantity: 3, rarity: 'rare' },
+  { id: 'shop_megaPack', category: 'powerUp', name: 'Mega Power Pack', emoji: '⚡', cost: 400, costType: 'coins', description: '3 of each power-up!', quantity: 9, rarity: 'epic' },
+  // Special Abilities
+  { id: 'shop_colorBomb', category: 'special', name: 'Color Bomb', emoji: '💣', cost: 150, costType: 'coins', description: 'Clear all gems of one color!', quantity: 1, rarity: 'rare' },
+  { id: 'shop_timeFreeze', category: 'special', name: 'Time Freeze', emoji: '⏳', cost: 200, costType: 'coins', description: 'Freeze board for 10s to plan!', quantity: 1, rarity: 'epic' },
+  { id: 'shop_luckyCharm', category: 'special', name: 'Lucky Charm', emoji: '🍀', cost: 250, costType: 'coins', description: 'Better gem drops for 5 moves!', quantity: 1, rarity: 'epic' },
+  // Ad rewards
+  { id: 'ad_coins', category: 'special', name: 'Watch Ad = 50 Coins', emoji: '📺', cost: 1, costType: 'ad', description: 'Watch a short video for coins!', quantity: 50, rarity: 'common' },
+  { id: 'ad_powerup', category: 'special', name: 'Watch Ad = Power-Up', emoji: '📺', cost: 1, costType: 'ad', description: 'Watch a short video for a random power-up!', quantity: 1, rarity: 'common' },
+  // Starter packs
+  { id: 'starter_pack', category: 'starter', name: 'Beginner Bundle', emoji: '🎁', cost: 100, costType: 'coins', description: '2 hammers + 2 shuffles + 50 coins!', quantity: 1, rarity: 'common' },
+];
+
+// ═════════════════════════════════════════════════════════════════════
+// ─── NEW: REVIVE SYSTEM ─────────────────────────────────────────────
+// ═════════════════════════════════════════════════════════════════════
+
+export interface ReviveOption {
+  type: 'coins' | 'ad' | 'freeAbility';
+  name: string;
+  emoji: string;
+  cost: number;
+  movesGranted: number;
+  description: string;
+}
+
+export const REVIVE_OPTIONS: ReviveOption[] = [
+  { type: 'ad', name: 'Watch Ad', emoji: '📺', cost: 0, movesGranted: 5, description: 'Watch a short video to continue!' },
+  { type: 'coins', name: 'Coin Revive', emoji: '💰', cost: 100, movesGranted: 8, description: 'Spend 100 coins for 8 moves!' },
+  { type: 'freeAbility', name: 'Last Chance', emoji: '🌟', cost: 0, movesGranted: 3, description: 'Free! 3 moves to try again!' },
+];
+
+// ═════════════════════════════════════════════════════════════════════
+// ─── NEW: WOBBLE MASCOT MESSAGES (Cute & Silly) ─────────────────────
+// ═════════════════════════════════════════════════════════════════════
+
+export type MascotMood = 'happy' | 'excited' | 'worried' | 'sad' | 'celebrating' | 'thinking' | 'silly';
+
+export const WOBBLE_MESSAGES = {
+  greeting: [
+    'Hiii! I\'m Wobble! 🫧', 'Ready to play? Hehe~ 🤭', 'Let\'s gooo! 🎀',
+  ],
   levelStart: [
-    'Let\'s CRUSH it! ⚡', 'Dominate! 💪', 'Unleash chaos! 🔥', 'Strike hard! ⚡', 'Combo time! 🔥',
+    'You got this! Hehe~ 💪', 'Ooh this looks fun! ✨', 'Watch out for tricky ones! 👀',
+    'I believe in you! 🌟', 'Smash those gems! 💥', 'Take that! And that! Hehe~ ☝️',
   ],
   combo: [
-    'BRUTAL! ⚡', 'DEVASTATING! 💥', 'OVERWHELM! 🔥', 'MEGA STRIKE! ⚡', 'LEGENDARY! 👑',
+    'WOAH! Go go go! 🔥', 'That was AMAZING! 🤩', 'More more MORE! 😆',
+    'You\'re on FIRE! 🔥', 'I\'m shaking with excitement!! 🫧', 'HEHE INFINITE POWER! ⚡',
   ],
   lowMoves: [
-    'No retreat! 😤', 'Fight on! 💪', 'Final push! ⚡',
+    'Uh oh... careful now! 😰', 'Only a few left! Think think! 🤔',
+    'Don\'t give up! You can do it! 💪', 'Wobble believes in you! 🥺',
   ],
   levelComplete: [
-    'DOMINATED! 🏆', 'ABSOLUTE POWER! ⚡', 'CRUSHED IT! 🔥', 'UNSTOPPABLE! 💥', 'VICTORIOUS! 👑',
+    'YAAAAY! You did it! 🎉', 'I knew you could! Hehe~ 😊',
+    'Soooo awesome! 🌟', 'Wobble is PROUD! 🫧✨', 'Take THAT, level! 💪',
   ],
   gameOver: [
-    'Not over yet! 😤', 'Rise again! 💪', 'Come back stronger! 🔥',
-  ],
-  shuffle: [
-    'Remix! 🔀', 'Fresh chaos! 🆕', 'New strike! ⚡',
-  ],
-  hint: [
-    'Strike here! 👆', 'Target locked! 🎯', 'Weak spot! 👉',
+    'Aww nooo... but try again! 🥺', 'It\'s okay! Wobble still loves you! 💕',
+    'That was close though! Try again? 🤗', 'Next time for SURE! Hehe~ 💪',
   ],
   frenzy: [
-    '🔥 FRENZY MODE! 🔥', '⚡ UNLEASH THE STORM! ⚡', '💀 TOTAL CHAOS! 💀',
+    '🔥 FRENZY FRENZY FRENZY!! 🔥', 'AHHH THIS IS INSANE! 😆🔥',
+    'UNLIMITED POWER!! WOOOO! 🫧⚡',
   ],
   bossHit: [
-    'DIRECT HIT! 💥', 'BOSS DAMAGE! ⚡', 'CRITICAL STRIKE! 🔥',
+    'SMASH THE BOSS! 💥', 'Take that, meanie! 😤', 'POW! Right in the face! 👊',
   ],
   bossDefeated: [
-    'BOSS ELIMINATED! 🏆', 'DOMINATED! 👑', 'THE BEAST FALLS! 💀',
+    'BOSS GO BYE-BYE! 🎉💀', 'YOU DEFEATED THE BIG GUY! 🏆', 'HEHE BOSS GOT WOBBLED! 🫧💥',
   ],
-  forgeCombo: [
-    'GEM FORGE! ⚡', 'MEGA COMBO! 💥', 'FORGED POWER! 🔥',
+  hint: [
+    'Try this one! 👉', 'Wobble sees a move! 👀', 'Over here over here! ☝️',
+  ],
+  shuffle: [
+    'Shuffly wuffly! 🔀', 'New board, who dis? 🤭', 'Fresh start! Hehe~ ✨',
+  ],
+  aquarium: [
+    'The fishies are hungry! 🐟', 'Feed them coins! Hehe~ 🪙', 'Pretty fishies! 🫧',
+  ],
+  shop: [
+    'Buy buy buy! Hehe~ 🛒', 'Ooh shiny things! ✨', 'Treat yourself! 🎁',
+  ],
+  coinsEarned: [
+    'Money money money! 💰', 'Cha-ching! Hehe~ 🪙', 'Wobble loves coins! 🫧💰',
+  ],
+  revive: [
+    'Not done yet! Get up! 💪', 'One more chance! Hehe~ 🌟', 'Wobble revives you! 🫧✨',
+  ],
+  gameFinished: [
+    'YOU DID EVERYTHING!! 🏆🎉', 'Wobble is SO proud! 🫧💕', 'LEGENDARY! No more levels! 🌟',
   ],
 };
 
-export function getCharacterMessage(category: keyof typeof CHARACTER_MESSAGES): string {
-  const messages = CHARACTER_MESSAGES[category];
+export function getWobbleMessage(category: keyof typeof WOBBLE_MESSAGES): string {
+  const messages = WOBBLE_MESSAGES[category];
   return messages[Math.floor(Math.random() * messages.length)];
+}
+
+export function getMascotMoodForEvent(event: string): MascotMood {
+  switch (event) {
+    case 'combo': return 'excited';
+    case 'lowMoves': return 'worried';
+    case 'levelComplete': return 'celebrating';
+    case 'gameOver': return 'sad';
+    case 'frenzy': return 'excited';
+    case 'bossHit': return 'excited';
+    case 'bossDefeated': return 'celebrating';
+    case 'hint': return 'thinking';
+    case 'shuffle': return 'silly';
+    case 'greeting': return 'happy';
+    case 'levelStart': return 'happy';
+    case 'aquarium': return 'silly';
+    case 'shop': return 'excited';
+    case 'coinsEarned': return 'excited';
+    case 'revive': return 'happy';
+    case 'gameFinished': return 'celebrating';
+    default: return 'happy';
+  }
+}
+
+// Legacy compatibility
+export const CHARACTER_MESSAGES = WOBBLE_MESSAGES;
+export function getCharacterMessage(category: keyof typeof WOBBLE_MESSAGES): string {
+  return getWobbleMessage(category);
 }

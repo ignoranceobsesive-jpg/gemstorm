@@ -4,7 +4,7 @@ import React from 'react';
 import { useGameStore } from '@/game/match3/store';
 import { LEVELS, getChapterForLevel, POWER_UPS, PowerUpType } from '@/game/match3/types';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, RotateCcw, Target, Trophy, Zap, Volume2, VolumeX, Music, Music2, Flame, Skull, Hammer, Shuffle, Plus } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Target, Trophy, Zap, Volume2, VolumeX, Music, Music2, Flame, Skull, Hammer, Shuffle, Plus, Coins, Fish, ShoppingBag } from 'lucide-react';
 
 export default function ScorePanel() {
   const score = useGameStore(s => s.score);
@@ -33,6 +33,9 @@ export default function ScorePanel() {
   const hammerTarget = useGameStore(s => s.hammerTarget);
   const doPowerUp = useGameStore(s => s.usePowerUp);
   const setHammerTarget = useGameStore(s => s.setHammerTarget);
+  const coins = useGameStore(s => s.coins);
+  const goToAquarium = useGameStore(s => s.goToAquarium);
+  const goToShop = useGameStore(s => s.goToShop);
 
   const levelDef = LEVELS.find(l => l.id === level);
   const chapter = getChapterForLevel(level);
@@ -244,6 +247,20 @@ export default function ScorePanel() {
           <span className="text-sm">{chapter.emoji}</span>
           <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: `${chapter.colors.accent}66` }}>{chapter.name}</span>
         </div>
+      </div>
+
+      {/* COIN DISPLAY & NAV */}
+      <div className="flex gap-2">
+        <div className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl" style={{ background: 'rgba(255,214,0,0.06)', border: '1px solid rgba(255,214,0,0.12)' }}>
+          <Coins className="w-3 h-3 text-yellow-400" />
+          <span className="text-xs font-black text-yellow-400">{coins}</span>
+        </div>
+        <button onClick={goToAquarium} className="flex-1 py-2 rounded-xl text-[9px] font-bold flex items-center justify-center gap-1" style={{ background: 'rgba(0,229,255,0.06)', border: '1px solid rgba(0,229,255,0.12)', color: '#00e5ff' }}>
+          <Fish className="w-3 h-3" />Aquarium
+        </button>
+        <button onClick={goToShop} className="flex-1 py-2 rounded-xl text-[9px] font-bold flex items-center justify-center gap-1" style={{ background: 'rgba(255,214,0,0.06)', border: '1px solid rgba(255,214,0,0.12)', color: '#ffd600' }}>
+          <ShoppingBag className="w-3 h-3" />Shop
+        </button>
       </div>
 
       {/* CONTROLS */}

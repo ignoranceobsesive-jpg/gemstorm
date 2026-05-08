@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/game/match3/store';
-import { GEM_COLORS, BOARD_SIZE, SpecialType, Season, CHAPTERS, getChapterForLevel, getSeasonParticleType, WeatherParticle, getCharacterMessage } from '@/game/match3/types';
+import { GEM_COLORS, BOARD_SIZE, SpecialType, Season, CHAPTERS, getChapterForLevel, getSeasonParticleType, WeatherParticle, getCharacterMessage, MascotMood, getMascotMoodForEvent } from '@/game/match3/types';
 import { motion, AnimatePresence } from 'framer-motion';
+import WobbleMascot from './WobbleMascot';
 
 const BASE_CELL_SIZE = 56;
 const GAP = 4;
@@ -247,31 +248,27 @@ function ParticleLayer({ cellSize }: { cellSize: number }) {
   );
 }
 
-// ─── Character Message Bubble - EDGY ──────────────────────────────
+// ─── Character Message Bubble - WOBBLE MASCOT ──────────────────────
 function CharacterBubble() {
   const characterMessage = useGameStore(s => s.characterMessage);
+  const mascotMood = useGameStore(s => s.mascotMood);
   const setCharacterMessage = useGameStore(s => s.setCharacterMessage);
+  const clearMascotMessage = useGameStore(s => s.clearMascotMessage);
   const level = useGameStore(s => s.level);
   const chapter = getChapterForLevel(level);
 
   useEffect(() => {
     if (characterMessage) {
-      const timer = setTimeout(() => setCharacterMessage(null), 2500);
+      const timer = setTimeout(clearMascotMessage, 2500);
       return () => clearTimeout(timer);
     }
-  }, [characterMessage, setCharacterMessage]);
+  }, [characterMessage, clearMascotMessage]);
 
   return (
     <AnimatePresence>
       {characterMessage && (
-        <motion.div className="absolute -top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none" initial={{ opacity: 0, y: 10, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.8 }}>
-          <div className="relative rounded-2xl px-5 py-2.5 shadow-xl" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg2}f0, ${chapter.colors.bg1}f0)`, border: `2px solid ${chapter.colors.accent}66`, boxShadow: `0 4px 20px ${chapter.colors.accent}33` }}>
-            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 border-b-2 border-r-2 transform rotate-45" style={{ background: chapter.colors.bg2, borderColor: `${chapter.colors.accent}66` }} />
-            <div className="flex items-center gap-2">
-              <span className="text-xl">⚡</span>
-              <span className="text-sm font-black whitespace-nowrap" style={{ color: chapter.colors.accent, textShadow: `0 0 10px ${chapter.colors.accent}44` }}>{characterMessage}</span>
-            </div>
-          </div>
+        <motion.div className="absolute -top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none" initial={{ opacity: 0, y: 10, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.8 }}>
+          <WobbleMascot mood={mascotMood} message={characterMessage} size="sm" showMessage={true} onMessageDismiss={clearMascotMessage} />
         </motion.div>
       )}
     </AnimatePresence>

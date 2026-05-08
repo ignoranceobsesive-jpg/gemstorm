@@ -5,7 +5,9 @@ import {
   BASE_SCORE, COMBO_MULTIPLIER, LEVELS,
   BOMB_BONUS, LIGHTNING_BONUS, CROSS_BONUS, RAINBOW_BONUS,
   GEM_COLORS, getChapterForLevel, CHAPTERS, PowerUpType,
-  getForgeComboKey, FORGE_COMBOS,
+  getForgeComboKey, FORGE_COMBOS, AquariumItemDef, AQUARIUM_ITEMS,
+  OwnedAquariumItem, ShopItemDef, SHOP_ITEMS, AQUARIUM_THEMES,
+  getWobbleMessage, MascotMood, getMascotMoodForEvent,
 } from './types';
 import { playSwap, playMatch, playBomb, playLightning, playRainbow, playCross, playCombo, playShuffle, playInvalidSwap, playLevelComplete, playGameOver, startMusic, stopMusic, changeMusicSeason, playClick, playFrenzyActivate, playBossHit, playBossDefeat, playForgeCombo, playPowerUp } from './sound';
 
@@ -13,6 +15,7 @@ let nextId = 0;
 function uid(): string { return `c${++nextId}`; }
 function popupId(): string { return `p${++nextId}`; }
 function particleId(): string { return `pt${++nextId}`; }
+function aquariumUid(): string { return `a${++nextId}`; }
 
 function randGemType(numTypes: number = NUM_GEM_TYPES): GemType {
   return Math.floor(Math.random() * numTypes) as GemType;
@@ -23,18 +26,12 @@ function createCell(row: number, col: number, type?: GemType): Cell {
     id: uid(),
     type: type ?? randGemType(),
     special: 'none',
-    row,
-    col,
-    isMatched: false,
-    isNew: false,
-    isDropping: false,
-    dropDistance: 0,
-    isBossTile: false,
-    isCorrupted: false,
+    row, col,
+    isMatched: false, isNew: false, isDropping: false, dropDistance: 0,
+    isBossTile: false, isCorrupted: false,
   };
 }
 
-// ─── Board Generation (no initial matches) ────────────────────────
 function generateBoard(numTypes: number = NUM_GEM_TYPES): Cell[] {
   const board: Cell[] = [];
   for (let r = 0; r < BOARD_SIZE; r++) {
@@ -65,18 +62,11 @@ function hasInitialMatch(board: Cell[], row: number, col: number, type: GemType)
   return false;
 }
 
-function idx(row: number, col: number): number {
-  return row * BOARD_SIZE + col;
-}
+function idx(row: number, col: number): number { return row * BOARD_SIZE + col; }
+function getRowCol(index: number): [number, number] { return [Math.floor(index / BOARD_SIZE), index % BOARD_SIZE]; }
 
-function getRowCol(index: number): [number, number] {
-  return [Math.floor(index / BOARD_SIZE), index % BOARD_SIZE];
-}
-
-// ─── Match Detection ──────────────────────────────────────────────
 function findMatches(board: Cell[]): MatchGroup[] {
   const matches: MatchGroup[] = [];
-
   for (let r = 0; r < BOARD_SIZE; r++) {
     let runStart = 0;
     for (let c = 1; c <= BOARD_SIZE; c++) {
@@ -92,7 +82,6 @@ function findMatches(board: Cell[]): MatchGroup[] {
       runStart = c;
     }
   }
-
   for (let c = 0; c < BOARD_SIZE; c++) {
     let runStart = 0;
     for (let r = 1; r <= BOARD_SIZE; r++) {
@@ -108,65 +97,43 @@ function findMatches(board: Cell[]): MatchGroup[] {
       runStart = r;
     }
   }
-
   return matches;
 }
 
-// ─── Special Gem Creation Logic ───────────────────────────────────
 function determineSpecials(matches: MatchGroup[], board: Cell[]): Map<number, SpecialType> {
   const specials = new Map<number, SpecialType>();
   const hMatches = matches.filter(m => m.isHorizontal);
   const vMatches = matches.filter(m => !m.isHorizontal);
-
   for (const hm of hMatches) {
     for (const vm of vMatches) {
       const overlap = hm.cells.find(c => vm.cells.includes(c));
-      if (overlap !== undefined) {
-        specials.set(overlap, 'cross');
-      }
+      if (overlap !== undefined) specials.set(overlap, 'cross');
     }
   }
-
   for (const m of matches) {
     if (m.length >= 5) {
       const centerIdx = m.cells[Math.floor(m.cells.length / 2)];
       specials.set(centerIdx, 'rainbow');
     }
   }
-
   for (const m of matches) {
     if (m.length === 4) {
       const centerIdx = m.cells[1];
-      if (!specials.has(centerIdx)) {
-        specials.set(centerIdx, m.isHorizontal ? 'bomb' : 'lightning');
-      }
+      if (!specials.has(centerIdx)) specials.set(centerIdx, m.isHorizontal ? 'bomb' : 'lightning');
     }
   }
-
   return specials;
 }
 
-// ─── Activate Special Gems ────────────────────────────────────────
-function activateSpecial(
-  cellIdx: number,
-  board: Cell[],
-  additionalMatched: Set<number>
-): void {
+function activateSpecial(cellIdx: number, board: Cell[], additionalMatched: Set<number>): void {
   const cell = board[cellIdx];
   if (!cell || cell.type === null) return;
-
   const [row, col] = getRowCol(cellIdx);
-
   switch (cell.special) {
     case 'bomb': {
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const nr = row + dr;
-          const nc = col + dc;
-          if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
-            additionalMatched.add(idx(nr, nc));
-          }
-        }
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const nr = row + dr, nc = col + dc;
+        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) additionalMatched.add(idx(nr, nc));
       }
       break;
     }
@@ -184,65 +151,34 @@ function activateSpecial(
     }
     case 'rainbow': {
       const targetType = cell.type;
-      for (let i = 0; i < board.length; i++) {
-        if (board[i].type === targetType) {
-          additionalMatched.add(i);
-        }
-      }
+      for (let i = 0; i < board.length; i++) { if (board[i].type === targetType) additionalMatched.add(i); }
       break;
     }
   }
 }
 
-// ─── Gem Forge: Combine two specials ──────────────────────────────
-function activateForgeCombo(
-  comboKey: string,
-  board: Cell[],
-  fromIdx: number,
-  toIdx: number,
-  additionalMatched: Set<number>
-): void {
+function activateForgeCombo(comboKey: string, board: Cell[], fromIdx: number, toIdx: number, additionalMatched: Set<number>): void {
   const [fromRow, fromCol] = getRowCol(fromIdx);
   const [toRow, toCol] = getRowCol(toIdx);
   const centerRow = Math.floor((fromRow + toRow) / 2);
   const centerCol = Math.floor((fromCol + toCol) / 2);
-
   switch (comboKey) {
     case 'bomb+bomb': {
-      // MEGA BOMB: 5×5 explosion centered between the two
-      for (let dr = -2; dr <= 2; dr++) {
-        for (let dc = -2; dc <= 2; dc++) {
-          const nr = centerRow + dr;
-          const nc = centerCol + dc;
-          if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
-            additionalMatched.add(idx(nr, nc));
-          }
-        }
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+        const nr = centerRow + dr, nc = centerCol + dc;
+        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) additionalMatched.add(idx(nr, nc));
       }
       break;
     }
     case 'lightning+lightning': {
-      // THUNDERSTORM: Clear 2 rows + 2 columns around both cells
-      for (let c = 0; c < BOARD_SIZE; c++) {
-        additionalMatched.add(idx(fromRow, c));
-        additionalMatched.add(idx(toRow, c));
-      }
-      for (let r = 0; r < BOARD_SIZE; r++) {
-        additionalMatched.add(idx(r, fromCol));
-        additionalMatched.add(idx(r, toCol));
-      }
+      for (let c = 0; c < BOARD_SIZE; c++) { additionalMatched.add(idx(fromRow, c)); additionalMatched.add(idx(toRow, c)); }
+      for (let r = 0; r < BOARD_SIZE; r++) { additionalMatched.add(idx(r, fromCol)); additionalMatched.add(idx(r, toCol)); }
       break;
     }
     case 'bomb+cross': {
-      // ANNIHILATE: 5×5 bomb + extended cross
-      for (let dr = -2; dr <= 2; dr++) {
-        for (let dc = -2; dc <= 2; dc++) {
-          const nr = centerRow + dr;
-          const nc = centerCol + dc;
-          if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
-            additionalMatched.add(idx(nr, nc));
-          }
-        }
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+        const nr = centerRow + dr, nc = centerCol + dc;
+        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) additionalMatched.add(idx(nr, nc));
       }
       for (let d = -3; d <= 3; d++) {
         if (centerRow + d >= 0 && centerRow + d < BOARD_SIZE) additionalMatched.add(idx(centerRow + d, centerCol));
@@ -251,22 +187,15 @@ function activateForgeCombo(
       break;
     }
     case 'bomb+lightning': {
-      // CHAIN NOVA: Bomb radius + lightning cross from bomb position
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const nr = toRow + dr;
-          const nc = toCol + dc;
-          if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
-            additionalMatched.add(idx(nr, nc));
-          }
-        }
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const nr = toRow + dr, nc = toCol + dc;
+        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) additionalMatched.add(idx(nr, nc));
       }
       for (let c = 0; c < BOARD_SIZE; c++) additionalMatched.add(idx(toRow, c));
       for (let r = 0; r < BOARD_SIZE; r++) additionalMatched.add(idx(r, toCol));
       break;
     }
     case 'lightning+cross': {
-      // PLASMA FIELD: Full row + column + cross pattern
       for (let c = 0; c < BOARD_SIZE; c++) additionalMatched.add(idx(centerRow, c));
       for (let r = 0; r < BOARD_SIZE; r++) additionalMatched.add(idx(r, centerCol));
       for (let d = -3; d <= 3; d++) {
@@ -276,7 +205,6 @@ function activateForgeCombo(
       break;
     }
     case 'cross+cross': {
-      // HYPER CROSS: Double-wide cross pattern
       for (let d = -3; d <= 3; d++) {
         if (centerRow + d >= 0 && centerRow + d < BOARD_SIZE) {
           additionalMatched.add(idx(centerRow + d, centerCol));
@@ -292,31 +220,15 @@ function activateForgeCombo(
       break;
     }
     case 'rainbow+any': {
-      // PRISMATIC SURGE: Clear the most common gem type + 3×3 around both cells
       const typeCounts = new Map<GemType, number>();
-      for (const cell of board) {
-        if (cell.type !== null) {
-          typeCounts.set(cell.type, (typeCounts.get(cell.type) || 0) + 1);
-        }
-      }
-      let mostCommon: GemType = 0 as GemType;
-      let maxCount = 0;
-      typeCounts.forEach((count, type) => {
-        if (count > maxCount) { mostCommon = type; maxCount = count; }
-      });
-      for (let i = 0; i < board.length; i++) {
-        if (board[i].type === mostCommon) additionalMatched.add(i);
-      }
-      // Also 3×3 around both cells
-      for (const [r, c] of [[fromRow, fromCol], [toRow, toCol]]) {
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = r + dr;
-            const nc = c + dc;
-            if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
-              additionalMatched.add(idx(nr, nc));
-            }
-          }
+      for (const cell of board) { if (cell.type !== null) typeCounts.set(cell.type, (typeCounts.get(cell.type) || 0) + 1); }
+      let mostCommon: GemType = 0 as GemType; let maxCount = 0;
+      typeCounts.forEach((count, type) => { if (count > maxCount) { mostCommon = type; maxCount = count; } });
+      for (let i = 0; i < board.length; i++) { if (board[i].type === mostCommon) additionalMatched.add(i); }
+      for (const [r, c] of [[fromRow, fromCol], [toRow, toCol]] as [number, number][]) {
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) additionalMatched.add(idx(nr, nc));
         }
       }
       break;
@@ -350,36 +262,47 @@ interface GameState {
   musicEnabled: boolean;
   sfxEnabled: boolean;
 
-  // ─── UNIQUE FEATURES ──────────────────────────
-  // Frenzy Mode
+  // Unique Features
   frenzyMode: boolean;
   frenzyTimer: number;
   frenzyMultiplier: number;
-
-  // Boss Battles
   bossHp: number;
   bossMaxHp: number;
   bossName: string;
   bossEmoji: string;
   isBossLevel: boolean;
   bossDefeated: boolean;
-
-  // Power-Ups
   powerUps: Record<PowerUpType, number>;
   hammerTarget: boolean;
-
-  // Gem Forge
   lastForgeCombo: string | null;
   forgeComboDisplay: string | null;
-
-  // Daily Challenge
   dailyCompleted: boolean;
   dailyBestScore: number;
-
-  // Corruption
   corruptionActive: boolean;
 
-  // Actions
+  // ─── NEW: Coins & Currency ─────────────────────────
+  coins: number;
+  totalCoinsEarned: number;
+  lastCoinAward: number;
+
+  // ─── NEW: Aquarium ─────────────────────────────────
+  aquariumItems: OwnedAquariumItem[];
+  aquariumTheme: string;
+  lastAquariumCollectTime: number;
+
+  // ─── NEW: Mascot ───────────────────────────────────
+  mascotMood: MascotMood;
+  mascotMessage: string | null;
+
+  // ─── NEW: Revive ───────────────────────────────────
+  reviveUsedThisLevel: boolean;
+  reviveCount: number;
+
+  // ─── NEW: Monetization ─────────────────────────────
+  adsWatched: number;
+  lastAdWatchTime: number;
+
+  // Actions - Core
   startLevel: (levelId: number, isDaily?: boolean) => void;
   selectCell: (index: number) => void;
   swapCells: (fromIndex: number, toIndex: number) => void;
@@ -393,19 +316,35 @@ interface GameState {
   setCharacterMessage: (msg: string | null) => void;
   toggleMusic: () => void;
   toggleSfx: () => void;
-
-  // Unique feature actions
   usePowerUp: (type: PowerUpType) => void;
   hammerCell: (index: number) => void;
   setHammerTarget: (active: boolean) => void;
   tickFrenzy: () => void;
   clearForgeCombo: () => void;
-
   processMatches: () => boolean;
   removeMatchedAndDrop: () => void;
   applyGravity: () => void;
   checkWinLose: () => void;
   findHint: () => number[] | null;
+
+  // Actions - New Systems
+  addCoins: (amount: number) => void;
+  spendCoins: (amount: number) => boolean;
+  buyAquariumItem: (itemId: string) => boolean;
+  buyShopItem: (itemId: string) => boolean;
+  collectAquariumIncome: () => number;
+  getAquariumIncomePerMinute: () => number;
+  goToAquarium: () => void;
+  goToShop: () => void;
+  setAquariumTheme: (themeId: string) => boolean;
+  reviveWithCoins: () => boolean;
+  reviveWithAd: () => boolean;
+  reviveWithFreeAbility: () => boolean;
+  watchAdForCoins: () => void;
+  watchAdForPowerUp: () => void;
+  setMascotMessage: (msg: string, mood: MascotMood) => void;
+  clearMascotMessage: () => void;
+  goToGameFinished: () => void;
 }
 
 export const useGameStore = create<GameState>((set, get) => {
@@ -415,35 +354,22 @@ export const useGameStore = create<GameState>((set, get) => {
     if (frenzyInterval) clearInterval(frenzyInterval);
     frenzyInterval = setInterval(() => {
       const { frenzyMode, frenzyTimer } = get();
-      if (!frenzyMode) {
-        if (frenzyInterval) clearInterval(frenzyInterval);
-        return;
-      }
+      if (!frenzyMode) { if (frenzyInterval) clearInterval(frenzyInterval); return; }
       const newTimer = frenzyTimer - 1;
       if (newTimer <= 0) {
         set({ frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1 });
         if (frenzyInterval) clearInterval(frenzyInterval);
-      } else {
-        set({ frenzyTimer: newTimer });
-      }
+      } else { set({ frenzyTimer: newTimer }); }
     }, 1000);
   }
 
   function processMatches(): boolean {
     const { board, combo, sfxEnabled, frenzyMode, frenzyMultiplier, isBossLevel, bossHp } = get();
     const matches = findMatches(board);
-
-    if (matches.length === 0) {
-      set({ combo: 0 });
-      return false;
-    }
-
+    if (matches.length === 0) { set({ combo: 0 }); return false; }
     const specials = determineSpecials(matches, board);
     const matchedSet = new Set<number>();
-    for (const m of matches) {
-      for (const i of m.cells) matchedSet.add(i);
-    }
-
+    for (const m of matches) { for (const i of m.cells) matchedSet.add(i); }
     const additionalMatched = new Set<number>();
     for (const i of matchedSet) {
       if (board[i].special !== 'none') {
@@ -456,34 +382,25 @@ export const useGameStore = create<GameState>((set, get) => {
         }
       }
     }
-    for (const i of additionalMatched) {
-      if (board[i].special !== 'none' && !matchedSet.has(i)) {
-        activateSpecial(i, board, additionalMatched);
-      }
-    }
+    for (const i of additionalMatched) { if (board[i].special !== 'none' && !matchedSet.has(i)) activateSpecial(i, board, additionalMatched); }
 
     const allMatched = new Set([...matchedSet, ...additionalMatched]);
     const newCombo = combo + 1;
     const matchedCount = allMatched.size;
 
-    // ─── UNIQUE: Frenzy Mode activation ────────────────────────
     let newFrenzyMode = frenzyMode;
     let newFrenzyTimer = get().frenzyTimer;
     let newFrenzyMultiplier = frenzyMultiplier;
-
     if (newCombo >= 5 && !frenzyMode) {
-      newFrenzyMode = true;
-      newFrenzyTimer = 8;
-      newFrenzyMultiplier = 3;
+      newFrenzyMode = true; newFrenzyTimer = 8; newFrenzyMultiplier = 3;
       if (sfxEnabled) playFrenzyActivate();
       startFrenzyTimer();
+      get().setMascotMessage(getWobbleMessage('frenzy'), 'excited');
     }
 
-    // Score calculation with frenzy multiplier
     let scoreGain = matchedCount * BASE_SCORE;
     scoreGain = Math.floor(scoreGain * (1 + (newCombo - 1) * COMBO_MULTIPLIER));
     if (newFrenzyMode) scoreGain = Math.floor(scoreGain * newFrenzyMultiplier);
-
     for (const i of matchedSet) {
       const s = specials.get(i);
       if (s === 'bomb') scoreGain += BOMB_BONUS;
@@ -497,13 +414,7 @@ export const useGameStore = create<GameState>((set, get) => {
     if (allMatched.size > 0) {
       const avgIdx = [...allMatched].reduce((a, b) => a + b, 0) / allMatched.size;
       const [avgRow, avgCol] = getRowCol(Math.floor(avgIdx));
-      popups.push({
-        id: popupId(),
-        x: avgCol,
-        y: avgRow,
-        value: scoreGain,
-        combo: newCombo,
-      });
+      popups.push({ id: popupId(), x: avgCol, y: avgRow, value: scoreGain, combo: newCombo });
     }
 
     const newParticles: Particle[] = [];
@@ -515,50 +426,31 @@ export const useGameStore = create<GameState>((set, get) => {
       for (let p = 0; p < particleCount; p++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 1 + Math.random() * 3;
-        newParticles.push({
-          id: particleId(),
-          x: c,
-          y: r,
-          color,
-          dx: Math.cos(angle) * speed,
-          dy: Math.sin(angle) * speed,
-          life: 1,
-          size: 2 + Math.random() * 4,
-        });
+        newParticles.push({ id: particleId(), x: c, y: r, color, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, life: 1, size: 2 + Math.random() * 4 });
       }
     }
 
-    if (sfxEnabled) {
-      playMatch(newCombo);
-      if (newCombo >= 2) playCombo(newCombo);
-    }
+    if (sfxEnabled) { playMatch(newCombo); if (newCombo >= 2) playCombo(newCombo); }
 
-    // ─── UNIQUE: Boss damage ──────────────────────────────────
+    // Mascot reactions
+    if (newCombo === 3) get().setMascotMessage(getWobbleMessage('combo'), 'excited');
+    if (newCombo === 5) get().setMascotMessage(getWobbleMessage('frenzy'), 'excited');
+
+    // Boss damage
     let newBossHp = bossHp;
     let bossDefeated = false;
     if (isBossLevel && !get().bossDefeated) {
-      // Each matched cell near a boss tile deals 50 damage
-      // Special matches deal extra
       for (const i of allMatched) {
         const [r, c] = getRowCol(i);
-        if (board[i].isBossTile) {
-          newBossHp -= 100;
-        }
-        // Adjacent to boss tiles
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = r + dr;
-            const nc = c + dc;
-            if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
-              const ni = idx(nr, nc);
-              if (board[ni].isBossTile) {
-                newBossHp -= 50;
-              }
-            }
+        if (board[i].isBossTile) newBossHp -= 100;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
+            const ni = idx(nr, nc);
+            if (board[ni].isBossTile) newBossHp -= 50;
           }
         }
       }
-      // Special gems do extra boss damage
       for (const i of matchedSet) {
         const s = specials.get(i);
         if (s === 'bomb') newBossHp -= 150;
@@ -567,146 +459,65 @@ export const useGameStore = create<GameState>((set, get) => {
         else if (s === 'rainbow') newBossHp -= 300;
       }
       if (newFrenzyMode) newBossHp -= newCombo * 30;
-
       newBossHp = Math.max(0, newBossHp);
       if (newBossHp <= 0) {
         bossDefeated = true;
         if (sfxEnabled) playBossDefeat();
+        get().setMascotMessage(getWobbleMessage('bossDefeated'), 'celebrating');
       } else if (sfxEnabled) {
         playBossHit();
+        get().setMascotMessage(getWobbleMessage('bossHit'), 'excited');
       }
     }
 
     const newBoard = [...board];
     const specialPlacements: Map<number, { type: GemType; special: SpecialType }> = new Map();
-
-    for (const [idx, special] of specials) {
-      if (newBoard[idx].type !== null) {
-        specialPlacements.set(idx, {
-          type: newBoard[idx].type!,
-          special,
-        });
-      }
-    }
-
-    for (const i of allMatched) {
-      newBoard[i] = { ...newBoard[i], isMatched: true };
-    }
-
-    // Clear corrupted tiles that were matched
-    for (const i of allMatched) {
-      if (newBoard[i].isCorrupted) {
-        newBoard[i] = { ...newBoard[i], isCorrupted: false };
-      }
-    }
+    for (const [i, special] of specials) { if (newBoard[i].type !== null) specialPlacements.set(i, { type: newBoard[i].type!, special }); }
+    for (const i of allMatched) { newBoard[i] = { ...newBoard[i], isMatched: true }; }
+    for (const i of allMatched) { if (newBoard[i].isCorrupted) newBoard[i] = { ...newBoard[i], isCorrupted: false }; }
 
     set(state => ({
-      board: newBoard,
-      combo: newCombo,
-      score: state.score + scoreGain,
-      scorePopups: [...state.scorePopups, ...popups],
-      particles: [...state.particles, ...newParticles],
+      board: newBoard, combo: newCombo, score: state.score + scoreGain,
+      scorePopups: [...state.scorePopups, ...popups], particles: [...state.particles, ...newParticles],
       screenShake: newCombo >= 2 || allMatched.size >= 8 || newFrenzyMode,
-      lastMatchedIndices: [...allMatched],
-      phase: 'animating',
-      frenzyMode: newFrenzyMode,
-      frenzyTimer: newFrenzyTimer,
-      frenzyMultiplier: newFrenzyMultiplier,
-      bossHp: newBossHp,
-      bossDefeated: bossDefeated || get().bossDefeated,
+      lastMatchedIndices: [...allMatched], phase: 'animating',
+      frenzyMode: newFrenzyMode, frenzyTimer: newFrenzyTimer, frenzyMultiplier: newFrenzyMultiplier,
+      bossHp: newBossHp, bossDefeated: bossDefeated || get().bossDefeated,
     }));
 
-    setTimeout(() => {
-      removeMatchedAndDrop(specialPlacements);
-    }, 300);
-
+    setTimeout(() => { removeMatchedAndDrop(specialPlacements); }, 300);
     return true;
   }
 
-  function removeMatchedAndDrop(
-    specialPlacements?: Map<number, { type: GemType; special: SpecialType }>
-  ) {
-    const { board, corruptionActive } = get();
+  function removeMatchedAndDrop(specialPlacements?: Map<number, { type: GemType; special: SpecialType }>) {
+    const { board } = get();
     const newBoard = board.map(c => ({ ...c }));
-
-    for (let i = 0; i < newBoard.length; i++) {
-      if (newBoard[i].isMatched) {
-        newBoard[i].type = null;
-        newBoard[i].isMatched = false;
-        newBoard[i].special = 'none';
-      }
-    }
-
-    if (specialPlacements) {
-      for (const [idx, spec] of specialPlacements) {
-        if (newBoard[idx].type === null) {
-          newBoard[idx].type = spec.type;
-          newBoard[idx].special = spec.special;
-        }
-      }
-    }
-
+    for (let i = 0; i < newBoard.length; i++) { if (newBoard[i].isMatched) { newBoard[i].type = null; newBoard[i].isMatched = false; newBoard[i].special = 'none'; } }
+    if (specialPlacements) { for (const [i, spec] of specialPlacements) { if (newBoard[i].type === null) { newBoard[i].type = spec.type; newBoard[i].special = spec.special; } } }
     for (let c = 0; c < BOARD_SIZE; c++) {
       const column: Cell[] = [];
-      for (let r = BOARD_SIZE - 1; r >= 0; r--) {
-        const i = idx(r, c);
-        if (newBoard[i].type !== null) {
-          column.push(newBoard[i]);
-        }
-      }
-
+      for (let r = BOARD_SIZE - 1; r >= 0; r--) { const i = idx(r, c); if (newBoard[i].type !== null) column.push(newBoard[i]); }
       for (let r = BOARD_SIZE - 1; r >= 0; r--) {
         const i = idx(r, c);
         const colIdx = BOARD_SIZE - 1 - r;
         if (colIdx < column.length) {
           const existingCell = column[colIdx];
           const dropDist = r - existingCell.row;
-          newBoard[i] = {
-            ...existingCell,
-            row: r,
-            col: c,
-            isDropping: dropDist > 0,
-            dropDistance: dropDist,
-          };
+          newBoard[i] = { ...existingCell, row: r, col: c, isDropping: dropDist > 0, dropDistance: dropDist };
         } else {
-          const newType = randGemType();
           const emptyCount = BOARD_SIZE - column.length;
-          newBoard[i] = {
-            id: uid(),
-            type: newType,
-            special: 'none',
-            row: r,
-            col: c,
-            isMatched: false,
-            isNew: true,
-            isDropping: true,
-            dropDistance: emptyCount,
-            isBossTile: false,
-            isCorrupted: false,
-          };
+          newBoard[i] = { id: uid(), type: randGemType(), special: 'none', row: r, col: c, isMatched: false, isNew: true, isDropping: true, dropDistance: emptyCount, isBossTile: false, isCorrupted: false };
         }
       }
     }
-
     set({ board: newBoard });
-
     setTimeout(() => {
-      const clearedBoard = get().board.map(c => ({
-        ...c,
-        isDropping: false,
-        dropDistance: 0,
-        isNew: false,
-      }));
+      const clearedBoard = get().board.map(c => ({ ...c, isDropping: false, dropDistance: 0, isNew: false }));
       set({ board: clearedBoard });
-
       const hasMore = processMatches();
       if (!hasMore) {
         const hint = get().findHint();
-        if (hint === null) {
-          shuffleBoard();
-        } else {
-          set({ phase: 'playing', hintCells: hint, hintTimer: 0 });
-        }
+        if (hint === null) { shuffleBoard(); } else { set({ phase: 'playing', hintCells: hint, hintTimer: 0 }); }
         get().checkWinLose();
       }
     }, 350);
@@ -714,463 +525,237 @@ export const useGameStore = create<GameState>((set, get) => {
 
   function findHint(): number[] | null {
     const { board } = get();
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
-        const i = idx(r, c);
-        if (c < BOARD_SIZE - 1) {
-          const j = idx(r, c + 1);
-          if (swapAndCheck(board, i, j)) return [i, j];
-        }
-        if (r < BOARD_SIZE - 1) {
-          const j = idx(r + 1, c);
-          if (swapAndCheck(board, i, j)) return [i, j];
-        }
-      }
+    for (let r = 0; r < BOARD_SIZE; r++) for (let c = 0; c < BOARD_SIZE; c++) {
+      const i = idx(r, c);
+      if (c < BOARD_SIZE - 1) { const j = idx(r, c + 1); if (swapAndCheck(board, i, j)) return [i, j]; }
+      if (r < BOARD_SIZE - 1) { const j = idx(r + 1, c); if (swapAndCheck(board, i, j)) return [i, j]; }
     }
     return null;
   }
 
   function swapAndCheck(board: Cell[], i: number, j: number): boolean {
     const testBoard = board.map(c => ({ ...c }));
-    const tmpType = testBoard[i].type;
-    const tmpSpecial = testBoard[i].special;
-    testBoard[i].type = testBoard[j].type;
-    testBoard[i].special = testBoard[j].special;
-    testBoard[j].type = tmpType;
-    testBoard[j].special = tmpSpecial;
+    const tmpType = testBoard[i].type; const tmpSpecial = testBoard[i].special;
+    testBoard[i].type = testBoard[j].type; testBoard[i].special = testBoard[j].special;
+    testBoard[j].type = tmpType; testBoard[j].special = tmpSpecial;
     return findMatches(testBoard).length > 0;
   }
 
   function shuffleBoard() {
     const { board, sfxEnabled } = get();
     if (sfxEnabled) playShuffle();
-    let attempts = 0;
-    let newBoard = board.map(c => ({ ...c }));
-
+    let attempts = 0; let newBoard = board.map(c => ({ ...c }));
     do {
       const types = newBoard.filter(c => c.type !== null).map(c => c.type!);
-      for (let i = types.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [types[i], types[j]] = [types[j], types[i]];
-      }
+      for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [types[i], types[j]] = [types[j], types[i]]; }
       let typeIdx = 0;
-      newBoard = newBoard.map(c => {
-        if (c.type === null) return c;
-        return { ...c, type: types[typeIdx++] };
-      });
-
-      for (let pass = 0; pass < 3; pass++) {
-        for (let i = 0; i < newBoard.length; i++) {
-          if (newBoard[i].type === null) continue;
-          const r = newBoard[i].row;
-          const c = newBoard[i].col;
-          if (r >= 2 && newBoard[idx(r-1, c)].type === newBoard[i].type && newBoard[idx(r-2, c)].type === newBoard[i].type) {
-            newBoard[i] = { ...newBoard[i], type: randGemType() };
-          }
-          if (c >= 2 && newBoard[idx(r, c-1)].type === newBoard[i].type && newBoard[idx(r, c-2)].type === newBoard[i].type) {
-            newBoard[i] = { ...newBoard[i], type: randGemType() };
-          }
-        }
+      newBoard = newBoard.map(c => { if (c.type === null) return c; return { ...c, type: types[typeIdx++] }; });
+      for (let pass = 0; pass < 3; pass++) for (let i = 0; i < newBoard.length; i++) {
+        if (newBoard[i].type === null) continue;
+        const r = newBoard[i].row, c = newBoard[i].col;
+        if (r >= 2 && newBoard[idx(r-1, c)].type === newBoard[i].type && newBoard[idx(r-2, c)].type === newBoard[i].type) newBoard[i] = { ...newBoard[i], type: randGemType() };
+        if (c >= 2 && newBoard[idx(r, c-1)].type === newBoard[i].type && newBoard[idx(r, c-2)].type === newBoard[i].type) newBoard[i] = { ...newBoard[i], type: randGemType() };
       }
-
       attempts++;
-      const hasValidMove = checkBoardForMoves(newBoard);
-      if (hasValidMove) break;
+      if (checkBoardForMoves(newBoard)) break;
     } while (attempts < 20);
-
-    set({
-      board: newBoard.map(c => ({ ...c, id: uid() })),
-      phase: 'playing',
-      shuffleNotification: true,
-    });
-
-    setTimeout(() => {
-      set({ shuffleNotification: false });
-    }, 1500);
-
+    set({ board: newBoard.map(c => ({ ...c, id: uid() })), phase: 'playing', shuffleNotification: true });
+    setTimeout(() => set({ shuffleNotification: false }), 1500);
     const hint = get().findHint();
     set({ hintCells: hint });
+    get().setMascotMessage(getWobbleMessage('shuffle'), 'silly');
   }
 
   function checkBoardForMoves(board: Cell[]): boolean {
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
-        const i = idx(r, c);
-        if (c < BOARD_SIZE - 1 && swapAndCheck(board, i, idx(r, c + 1))) return true;
-        if (r < BOARD_SIZE - 1 && swapAndCheck(board, i, idx(r + 1, c))) return true;
-      }
+    for (let r = 0; r < BOARD_SIZE; r++) for (let c = 0; c < BOARD_SIZE; c++) {
+      const i = idx(r, c);
+      if (c < BOARD_SIZE - 1 && swapAndCheck(board, i, idx(r, c + 1))) return true;
+      if (r < BOARD_SIZE - 1 && swapAndCheck(board, i, idx(r + 1, c))) return true;
     }
     return false;
   }
 
   function checkWinLose() {
     const { score, targetScore, movesLeft, level, sfxEnabled, isBossLevel, bossHp, bossDefeated } = get();
-
-    // Boss levels: win by defeating boss OR reaching target score
     const bossWin = isBossLevel && bossDefeated;
     const scoreWin = score >= targetScore;
 
     if (bossWin || scoreWin) {
-      const levelDef = LEVELS.find(l => l.id === level)!;
       let ratio = score / targetScore;
-      if (bossWin) ratio = Math.max(ratio, 2); // Boss defeat guarantees 3 stars
-
-      let stars = 1;
-      if (ratio >= 2) stars = 3;
-      else if (ratio >= 1.5) stars = 2;
-
+      if (bossWin) ratio = Math.max(ratio, 2);
+      let stars = 1; if (ratio >= 2) stars = 3; else if (ratio >= 1.5) stars = 2;
       if (sfxEnabled) playLevelComplete();
+
+      // ─── NEW: Calculate coin rewards ────────────────────────
+      const coinReward = Math.floor(score / 100) + (stars * 20) + (bossWin ? 100 : 0);
 
       set(state => {
         const newLevelStars = { ...state.levelStars };
         newLevelStars[level] = Math.max(newLevelStars[level] || 0, stars);
-
         const newHighScores = { ...state.highScores };
         newHighScores[level] = Math.max(newHighScores[level] || 0, score);
-
         const totalStars = Object.values(newLevelStars).reduce((a, b) => a + b, 0);
         const maxLevel = Math.min(level + 1, LEVELS.length);
-
-        // ─── UNIQUE: Earn power-ups from stars ──────────────────
         const newPowerUps = { ...state.powerUps };
-        // Every 3 stars earned, get 1 hammer. Every 2 stars, 1 shuffle. Every 5, 1 extra moves
         const prevStars = state.totalStars;
         const starGain = totalStars - prevStars;
         if (starGain >= 3) newPowerUps.hammer = (newPowerUps.hammer || 0) + 1;
         if (starGain >= 2) newPowerUps.shuffle = (newPowerUps.shuffle || 0) + 1;
         if (starGain >= 5) newPowerUps.extraMoves = (newPowerUps.extraMoves || 0) + 1;
-
-        // Boss defeat bonus
-        if (bossWin) {
-          newPowerUps.hammer = (newPowerUps.hammer || 0) + 1;
-          newPowerUps.extraMoves = (newPowerUps.extraMoves || 0) + 1;
-        }
+        if (bossWin) { newPowerUps.hammer = (newPowerUps.hammer || 0) + 1; newPowerUps.extraMoves = (newPowerUps.extraMoves || 0) + 1; }
 
         return {
           phase: 'levelComplete',
-          levelStars: newLevelStars,
-          highScores: newHighScores,
-          totalStars,
+          levelStars: newLevelStars, highScores: newHighScores, totalStars,
           maxLevelUnlocked: Math.max(state.maxLevelUnlocked, maxLevel),
-          powerUps: newPowerUps,
-          frenzyMode: false,
-          frenzyTimer: 0,
-          frenzyMultiplier: 1,
+          powerUps: newPowerUps, frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1,
+          coins: state.coins + coinReward,
+          totalCoinsEarned: state.totalCoinsEarned + coinReward,
+          lastCoinAward: coinReward,
+          reviveUsedThisLevel: false,
+          reviveCount: 0,
         };
       });
 
+      get().setMascotMessage(getWobbleMessage('levelComplete'), 'celebrating');
       if (frenzyInterval) clearInterval(frenzyInterval);
     } else if (movesLeft <= 0) {
       if (sfxEnabled) playGameOver();
-      set({
-        phase: 'gameOver',
-        frenzyMode: false,
-        frenzyTimer: 0,
-        frenzyMultiplier: 1,
-      });
+      set({ phase: 'gameOver', frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1 });
+      get().setMascotMessage(getWobbleMessage('gameOver'), 'sad');
       if (frenzyInterval) clearInterval(frenzyInterval);
+    } else if (movesLeft <= 5 && movesLeft > 0) {
+      get().setMascotMessage(getWobbleMessage('lowMoves'), 'worried');
     }
   }
 
-  // ─── Place boss tiles on the board ────────────────────────────
   function placeBossTiles(board: Cell[], bossHp: number, bossMaxHp: number): Cell[] {
     const newBoard = board.map(c => ({ ...c }));
     const bossTileCount = Math.max(3, Math.min(8, Math.floor(bossHp / (bossMaxHp / 6))));
     let placed = 0;
-    const positions: [number, number][] = [];
-    // Place in a cluster near center
-    const centerR = 3 + Math.floor(Math.random() * 2);
-    const centerC = 3 + Math.floor(Math.random() * 2);
-
-    for (let dr = -2; dr <= 2 && placed < bossTileCount; dr++) {
-      for (let dc = -2; dc <= 2 && placed < bossTileCount; dc++) {
-        const r = centerR + dr;
-        const c = centerC + dc;
-        if (r >= 1 && r < BOARD_SIZE - 1 && c >= 1 && c < BOARD_SIZE - 1) {
-          if (Math.random() < 0.6) {
-            positions.push([r, c]);
-            placed++;
-          }
-        }
-      }
+    const centerR = 3 + Math.floor(Math.random() * 2), centerC = 3 + Math.floor(Math.random() * 2);
+    for (let dr = -2; dr <= 2 && placed < bossTileCount; dr++) for (let dc = -2; dc <= 2 && placed < bossTileCount; dc++) {
+      const r = centerR + dr, c = centerC + dc;
+      if (r >= 1 && r < BOARD_SIZE - 1 && c >= 1 && c < BOARD_SIZE - 1 && Math.random() < 0.6) { newBoard[idx(r, c)] = { ...newBoard[idx(r, c)], isBossTile: true }; placed++; }
     }
-
-    for (const [r, c] of positions) {
-      const i = idx(r, c);
-      newBoard[i] = { ...newBoard[i], isBossTile: true };
-    }
-
     return newBoard;
   }
 
-  // ─── Spread corruption ────────────────────────────────────────
-  function spreadCorruption(board: Cell[]): Cell[] {
-    const newBoard = board.map(c => ({ ...c }));
-    const corrupted: number[] = [];
-
-    for (let i = 0; i < newBoard.length; i++) {
-      if (newBoard[i].isCorrupted) corrupted.push(i);
-    }
-
-    // Each corrupted tile has a chance to spread
-    for (const ci of corrupted) {
-      const [r, c] = getRowCol(ci);
-      const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
-          const ni = idx(nr, nc);
-          if (!newBoard[ni].isCorrupted && !newBoard[ni].isBossTile && Math.random() < 0.3) {
-            newBoard[ni] = { ...newBoard[ni], isCorrupted: true };
-          }
-        }
-      }
-    }
-
-    return newBoard;
-  }
-
-  // ─── Place initial corruption ─────────────────────────────────
   function placeInitialCorruption(board: Cell[]): Cell[] {
     const newBoard = board.map(c => ({ ...c }));
     const count = 3 + Math.floor(Math.random() * 3);
     for (let i = 0; i < count; i++) {
-      const r = Math.floor(Math.random() * BOARD_SIZE);
-      const c = Math.floor(Math.random() * BOARD_SIZE);
+      const r = Math.floor(Math.random() * BOARD_SIZE), c = Math.floor(Math.random() * BOARD_SIZE);
       const idx_ = idx(r, c);
-      if (!newBoard[idx_].isBossTile) {
-        newBoard[idx_] = { ...newBoard[idx_], isCorrupted: true };
-      }
+      if (!newBoard[idx_].isBossTile) newBoard[idx_] = { ...newBoard[idx_], isCorrupted: true };
     }
     return newBoard;
   }
 
   // ─── Store ────────────────────────────────────────────────────
   return {
-    board: [],
-    phase: 'menu',
-    level: 1,
-    score: 0,
-    movesLeft: 0,
-    targetScore: 0,
-    combo: 0,
-    totalStars: 0,
-    levelStars: {},
-    maxLevelUnlocked: 1,
-    highScores: {},
-    selectedCell: null,
-    scorePopups: [],
-    particles: [],
-    screenShake: false,
-    lastMatchedIndices: [],
-    shuffleNotification: false,
-    hintCells: null,
-    hintTimer: 0,
-    currentSeason: 'spring',
-    characterMessage: null,
-    musicEnabled: true,
-    sfxEnabled: true,
-
-    // Unique features
-    frenzyMode: false,
-    frenzyTimer: 0,
-    frenzyMultiplier: 1,
-    bossHp: 0,
-    bossMaxHp: 0,
-    bossName: '',
-    bossEmoji: '',
-    isBossLevel: false,
-    bossDefeated: false,
+    board: [], phase: 'menu', level: 1, score: 0, movesLeft: 0, targetScore: 0, combo: 0,
+    totalStars: 0, levelStars: {}, maxLevelUnlocked: 1, highScores: {},
+    selectedCell: null, scorePopups: [], particles: [], screenShake: false,
+    lastMatchedIndices: [], shuffleNotification: false, hintCells: null, hintTimer: 0,
+    currentSeason: 'spring', characterMessage: null, musicEnabled: true, sfxEnabled: true,
+    frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1,
+    bossHp: 0, bossMaxHp: 0, bossName: '', bossEmoji: '',
+    isBossLevel: false, bossDefeated: false,
     powerUps: { hammer: 2, shuffle: 2, extraMoves: 1 },
-    hammerTarget: false,
-    lastForgeCombo: null,
-    forgeComboDisplay: null,
-    dailyCompleted: false,
-    dailyBestScore: 0,
-    corruptionActive: false,
+    hammerTarget: false, lastForgeCombo: null, forgeComboDisplay: null,
+    dailyCompleted: false, dailyBestScore: 0, corruptionActive: false,
+
+    // New state
+    coins: 100, totalCoinsEarned: 100, lastCoinAward: 0,
+    aquariumItems: [], aquariumTheme: 'ocean', lastAquariumCollectTime: Date.now(),
+    mascotMood: 'happy', mascotMessage: null,
+    reviveUsedThisLevel: false, reviveCount: 0,
+    adsWatched: 0, lastAdWatchTime: 0,
 
     startLevel: (levelId: number, isDaily?: boolean) => {
       const levelDef = LEVELS.find(l => l.id === levelId);
       if (!levelDef) return;
       const chapter = getChapterForLevel(levelId);
       let board = generateBoard();
-
-      // Place boss tiles if boss level
-      if (levelDef.isBossLevel) {
-        board = placeBossTiles(board, levelDef.bossHp, levelDef.bossHp);
-      }
-
-      // Place corruption if applicable
-      if (levelDef.hasCorruption) {
-        board = placeInitialCorruption(board);
-      }
-
-      if (get().musicEnabled) {
-        changeMusicSeason(chapter.season);
-      }
-
+      if (levelDef.isBossLevel) board = placeBossTiles(board, levelDef.bossHp, levelDef.bossHp);
+      if (levelDef.hasCorruption) board = placeInitialCorruption(board);
+      if (get().musicEnabled) changeMusicSeason(chapter.season);
       if (frenzyInterval) clearInterval(frenzyInterval);
-
       set({
-        board,
-        phase: 'playing',
-        level: levelId,
-        score: 0,
-        movesLeft: levelDef.moves,
-        targetScore: levelDef.targetScore,
-        combo: 0,
-        selectedCell: null,
-        scorePopups: [],
-        particles: [],
-        screenShake: false,
-        lastMatchedIndices: [],
-        hintCells: null,
-        hintTimer: 0,
-        currentSeason: chapter.season,
-        characterMessage: null,
-        frenzyMode: false,
-        frenzyTimer: 0,
-        frenzyMultiplier: 1,
+        board, phase: 'playing', level: levelId, score: 0,
+        movesLeft: levelDef.moves, targetScore: levelDef.targetScore, combo: 0,
+        selectedCell: null, scorePopups: [], particles: [], screenShake: false,
+        lastMatchedIndices: [], hintCells: null, hintTimer: 0,
+        currentSeason: chapter.season, characterMessage: null,
+        frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1,
         bossHp: levelDef.isBossLevel ? levelDef.bossHp : 0,
         bossMaxHp: levelDef.isBossLevel ? levelDef.bossHp : 0,
-        bossName: levelDef.bossName,
-        bossEmoji: levelDef.bossEmoji,
-        isBossLevel: levelDef.isBossLevel,
-        bossDefeated: false,
-        hammerTarget: false,
-        lastForgeCombo: null,
-        forgeComboDisplay: null,
+        bossName: levelDef.bossName, bossEmoji: levelDef.bossEmoji,
+        isBossLevel: levelDef.isBossLevel, bossDefeated: false,
+        hammerTarget: false, lastForgeCombo: null, forgeComboDisplay: null,
         corruptionActive: levelDef.hasCorruption,
+        reviveUsedThisLevel: false, reviveCount: 0,
       });
-
-      setTimeout(() => {
-        const hint = get().findHint();
-        set({ hintCells: hint });
-      }, 100);
+      setTimeout(() => { const hint = get().findHint(); set({ hintCells: hint }); }, 100);
+      get().setMascotMessage(getWobbleMessage('levelStart'), 'happy');
     },
 
     selectCell: (index: number) => {
       const { phase, selectedCell, board, movesLeft, sfxEnabled, hammerTarget } = get();
       if (phase !== 'playing') return;
-
-      // ─── UNIQUE: Hammer power-up targeting ──────────────────
-      if (hammerTarget) {
-        get().hammerCell(index);
-        return;
-      }
-
+      if (hammerTarget) { get().hammerCell(index); return; }
       const [row, col] = getRowCol(index);
       if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return;
       if (board[index].type === null) return;
-
-      if (selectedCell === null) {
-        if (sfxEnabled) playClick();
-        set({ selectedCell: index, hintCells: null });
-        return;
-      }
-
-      if (selectedCell === index) {
-        set({ selectedCell: null });
-        return;
-      }
-
+      if (selectedCell === null) { if (sfxEnabled) playClick(); set({ selectedCell: index, hintCells: null }); return; }
+      if (selectedCell === index) { set({ selectedCell: null }); return; }
       const [sRow, sCol] = getRowCol(selectedCell);
-      const isAdjacent =
-        (Math.abs(sRow - row) === 1 && sCol === col) ||
-        (Math.abs(sCol - col) === 1 && sRow === row);
-
-      if (!isAdjacent) {
-        if (sfxEnabled) playClick();
-        set({ selectedCell: index });
-        return;
-      }
-
-      // Attempt swap
+      const isAdjacent = (Math.abs(sRow - row) === 1 && sCol === col) || (Math.abs(sCol - col) === 1 && sRow === row);
+      if (!isAdjacent) { if (sfxEnabled) playClick(); set({ selectedCell: index }); return; }
       get().swapCells(selectedCell, index);
     },
 
     swapCells: (fromIndex: number, toIndex: number) => {
-      const { phase, board, movesLeft, sfxEnabled, corruptionActive } = get();
+      const { phase, board, movesLeft, sfxEnabled } = get();
       if (phase !== 'playing') return;
-
       const [fromRow, fromCol] = getRowCol(fromIndex);
       const [toRow, toCol] = getRowCol(toIndex);
-
-      // Check adjacency
-      const isAdjacent =
-        (Math.abs(fromRow - toRow) === 1 && fromCol === toCol) ||
-        (Math.abs(fromCol - toCol) === 1 && fromRow === toRow);
-
+      const isAdjacent = (Math.abs(fromRow - toRow) === 1 && fromCol === toCol) || (Math.abs(fromCol - toCol) === 1 && fromRow === toRow);
       if (!isAdjacent) return;
       if (board[fromIndex].type === null || board[toIndex].type === null) return;
 
-      // ─── UNIQUE: Gem Forge - combining two specials ──────────
+      // Gem Forge
       if (board[fromIndex].special !== 'none' && board[toIndex].special !== 'none') {
         const forgeKey = getForgeComboKey(board[fromIndex].special, board[toIndex].special);
         if (forgeKey) {
           const forgeCombo = FORGE_COMBOS[forgeKey];
           if (sfxEnabled) playForgeCombo();
-
           const additionalMatched = new Set<number>();
           activateForgeCombo(forgeKey, board, fromIndex, toIndex, additionalMatched);
-
-          // Also add the two swapped cells
-          additionalMatched.add(fromIndex);
-          additionalMatched.add(toIndex);
-
+          additionalMatched.add(fromIndex); additionalMatched.add(toIndex);
           const newCombo = get().combo + 1;
-          let scoreGain = additionalMatched.size * BASE_SCORE * 3; // Forge combos are powerful!
+          let scoreGain = additionalMatched.size * BASE_SCORE * 3;
           if (get().frenzyMode) scoreGain = Math.floor(scoreGain * get().frenzyMultiplier);
-
-          const popups: ScorePopup[] = [{
-            id: popupId(),
-            x: Math.floor((fromCol + toCol) / 2),
-            y: Math.floor((fromRow + toRow) / 2),
-            value: scoreGain,
-            combo: newCombo,
-          }];
-
+          const popups: ScorePopup[] = [{ id: popupId(), x: Math.floor((fromCol + toCol) / 2), y: Math.floor((fromRow + toRow) / 2), value: scoreGain, combo: newCombo }];
           const newParticles: Particle[] = [];
           for (const i of additionalMatched) {
             const [r, c] = getRowCol(i);
             const color = board[i].type !== null ? GEM_COLORS[board[i].type].color : '#ffffff';
             for (let p = 0; p < 8; p++) {
-              const angle = Math.random() * Math.PI * 2;
-              const speed = 2 + Math.random() * 4;
-              newParticles.push({
-                id: particleId(),
-                x: c, y: r,
-                color,
-                dx: Math.cos(angle) * speed,
-                dy: Math.sin(angle) * speed,
-                life: 1,
-                size: 3 + Math.random() * 5,
-              });
+              const angle = Math.random() * Math.PI * 2, speed = 2 + Math.random() * 4;
+              newParticles.push({ id: particleId(), x: c, y: r, color, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, life: 1, size: 3 + Math.random() * 5 });
             }
           }
-
           const newBoard = board.map(c => ({ ...c }));
-          for (const i of additionalMatched) {
-            newBoard[i] = { ...newBoard[i], isMatched: true, isCorrupted: false };
-          }
-
+          for (const i of additionalMatched) newBoard[i] = { ...newBoard[i], isMatched: true, isCorrupted: false };
           set(state => ({
-            board: newBoard,
-            selectedCell: null,
-            movesLeft: state.movesLeft - 1,
-            combo: newCombo,
-            hintCells: null,
-            score: state.score + scoreGain,
-            scorePopups: [...state.scorePopups, ...popups],
-            particles: [...state.particles, ...newParticles],
-            screenShake: true,
-            lastMatchedIndices: [...additionalMatched],
-            phase: 'animating',
-            forgeComboDisplay: forgeCombo.name,
-            lastForgeCombo: forgeKey,
+            board: newBoard, selectedCell: null, movesLeft: state.movesLeft - 1, combo: newCombo, hintCells: null,
+            score: state.score + scoreGain, scorePopups: [...state.scorePopups, ...popups],
+            particles: [...state.particles, ...newParticles], screenShake: true,
+            lastMatchedIndices: [...additionalMatched], phase: 'animating',
+            forgeComboDisplay: forgeCombo.name, lastForgeCombo: forgeKey,
           }));
-
           setTimeout(() => get().clearForgeCombo(), 2000);
           setTimeout(() => removeMatchedAndDrop(), 300);
           return;
@@ -1179,240 +764,255 @@ export const useGameStore = create<GameState>((set, get) => {
 
       // Normal swap
       const newBoard = board.map(c => ({ ...c }));
-      const tmpType = newBoard[fromIndex].type;
-      const tmpSpecial = newBoard[fromIndex].special;
-      newBoard[fromIndex].type = newBoard[toIndex].type;
-      newBoard[fromIndex].special = newBoard[toIndex].special;
-      newBoard[toIndex].type = tmpType;
-      newBoard[toIndex].special = tmpSpecial;
-
+      const tmpType = newBoard[fromIndex].type; const tmpSpecial = newBoard[fromIndex].special;
+      newBoard[fromIndex].type = newBoard[toIndex].type; newBoard[fromIndex].special = newBoard[toIndex].special;
+      newBoard[toIndex].type = tmpType; newBoard[toIndex].special = tmpSpecial;
       const matches = findMatches(newBoard);
       if (matches.length === 0) {
         if (sfxEnabled) playInvalidSwap();
-        set({ selectedCell: null });
+        set(state => ({ movesLeft: state.movesLeft - 1, combo: 0, selectedCell: null }));
+        get().checkWinLose();
         return;
       }
-
       if (sfxEnabled) playSwap();
-
-      // ─── UNIQUE: Spread corruption after each move ──────────
-      let boardAfterSpread = newBoard;
-      if (corruptionActive) {
-        boardAfterSpread = spreadCorruption(newBoard);
-      }
-
-      set({
-        board: boardAfterSpread,
-        selectedCell: null,
-        movesLeft: movesLeft - 1,
-        combo: 0,
-        hintCells: null,
-      });
-
-      setTimeout(() => {
-        processMatches();
-      }, 150);
+      set(state => ({ board: newBoard, movesLeft: state.movesLeft - 1, selectedCell: null, combo: 0 }));
+      setTimeout(() => processMatches(), 100);
     },
 
-    resetGame: () => {
-      stopMusic();
-      if (frenzyInterval) clearInterval(frenzyInterval);
-      set({
-        board: [],
-        phase: 'menu',
-        level: 1,
-        score: 0,
-        movesLeft: 0,
-        targetScore: 0,
-        combo: 0,
-        selectedCell: null,
-        scorePopups: [],
-        particles: [],
-        screenShake: false,
-        lastMatchedIndices: [],
-        hintCells: null,
-        hintTimer: 0,
-        characterMessage: null,
-        frenzyMode: false,
-        frenzyTimer: 0,
-        frenzyMultiplier: 1,
-        bossHp: 0,
-        bossDefeated: false,
-        hammerTarget: false,
-        lastForgeCombo: null,
-        forgeComboDisplay: null,
-        corruptionActive: false,
-      });
-    },
-
-    goToMenu: () => {
-      set({ phase: 'levelSelect', selectedCell: null, characterMessage: null, hammerTarget: false });
-    },
-
-    goToTitle: () => {
-      stopMusic();
-      if (frenzyInterval) clearInterval(frenzyInterval);
-      set({ phase: 'menu', selectedCell: null, characterMessage: null, frenzyMode: false, frenzyTimer: 0 });
-    },
-
+    resetGame: () => { set({ phase: 'menu' }); if (frenzyInterval) clearInterval(frenzyInterval); },
+    goToMenu: () => { set({ phase: 'levelSelect' }); },
+    goToTitle: () => { set({ phase: 'menu' }); },
     nextLevel: () => {
       const { level } = get();
-      const nextLvl = Math.min(level + 1, LEVELS.length);
+      const nextLvl = level + 1;
+      if (nextLvl > LEVELS.length) { get().goToGameFinished(); return; }
       get().startLevel(nextLvl);
     },
-
-    retryLevel: () => {
-      const { level } = get();
-      get().startLevel(level);
-    },
-
-    clearPopups: () => {
-      set({ scorePopups: [], screenShake: false });
-    },
-
+    retryLevel: () => { get().startLevel(get().level); },
+    clearPopups: () => set({ scorePopups: [] }),
     updateParticles: () => {
-      set(state => ({
-        particles: state.particles
-          .map(p => ({
-            ...p,
-            x: p.x + p.dx * 0.03,
-            y: p.y + p.dy * 0.03,
-            dy: p.dy + 0.1,
-            life: p.life - 0.03,
-            size: p.size * 0.97,
-          }))
-          .filter(p => p.life > 0),
-      }));
+      set({ particles: get().particles.map(p => ({ ...p, x: p.x + p.dx * 0.05, y: p.y + p.dy * 0.05, life: p.life - 0.03, size: p.size * 0.97 })).filter(p => p.life > 0) });
+      if (get().screenShake) setTimeout(() => set({ screenShake: false }), 300);
     },
-
-    setCharacterMessage: (msg: string | null) => {
-      set({ characterMessage: msg });
-    },
-
+    setCharacterMessage: (msg: string | null) => set({ characterMessage: msg }),
     toggleMusic: () => {
-      const enabled = !get().musicEnabled;
-      if (!enabled) {
-        stopMusic();
-      } else {
-        const season = get().currentSeason;
-        startMusic(season);
-      }
-      set({ musicEnabled: enabled });
+      const newEnabled = !get().musicEnabled;
+      set({ musicEnabled: newEnabled });
+      if (!newEnabled) stopMusic();
     },
+    toggleSfx: () => set({ sfxEnabled: !get().sfxEnabled }),
 
-    toggleSfx: () => {
-      set({ sfxEnabled: !get().sfxEnabled });
-    },
-
-    // ─── UNIQUE: Power-Up Actions ──────────────────────────────
     usePowerUp: (type: PowerUpType) => {
       const { powerUps, phase, sfxEnabled } = get();
       if (phase !== 'playing') return;
       if ((powerUps[type] || 0) <= 0) return;
-
       if (sfxEnabled) playPowerUp();
-
       const newPowerUps = { ...powerUps };
-
       switch (type) {
-        case 'hammer':
-          // Activate hammer targeting mode
-          set({ hammerTarget: true });
-          return; // Don't consume yet - consume on cell selection
-        case 'shuffle':
-          newPowerUps.shuffle = (newPowerUps.shuffle || 0) - 1;
-          set({ powerUps: newPowerUps });
-          shuffleBoard();
-          return;
-        case 'extraMoves':
-          newPowerUps.extraMoves = (newPowerUps.extraMoves || 0) - 1;
-          set(state => ({
-            powerUps: newPowerUps,
-            movesLeft: state.movesLeft + 5,
-          }));
-          return;
+        case 'hammer': get().setHammerTarget(true); return;
+        case 'shuffle': { newPowerUps.shuffle = (newPowerUps.shuffle || 0) - 1; set({ powerUps: newPowerUps }); shuffleBoard(); return; }
+        case 'extraMoves': { newPowerUps.extraMoves = (newPowerUps.extraMoves || 0) - 1; set(state => ({ powerUps: newPowerUps, movesLeft: state.movesLeft + 5 })); return; }
       }
     },
 
     hammerCell: (index: number) => {
-      const { board, sfxEnabled, powerUps } = get();
-      if (board[index].type === null) {
-        set({ hammerTarget: false });
-        return;
-      }
-
-      const newPowerUps = { ...powerUps, hammer: (powerUps.hammer || 0) - 1 };
+      const { board, phase, sfxEnabled } = get();
+      if (phase !== 'playing' || !get().hammerTarget) return;
       const newBoard = board.map(c => ({ ...c }));
-      newBoard[index] = { ...newBoard[index], isMatched: true, isCorrupted: false };
-
-      // Score for hammered gem
-      let scoreGain = BASE_SCORE * 2;
-      if (newBoard[index].special === 'bomb') scoreGain += BOMB_BONUS;
-      else if (newBoard[index].special === 'lightning') scoreGain += LIGHTNING_BONUS;
-      else if (newBoard[index].special === 'cross') scoreGain += CROSS_BONUS;
-      else if (newBoard[index].special === 'rainbow') scoreGain += RAINBOW_BONUS;
-
+      newBoard[index] = { ...newBoard[index], isMatched: true, isCorrupted: false, isBossTile: false };
+      const newPowerUps = { ...get().powerUps, hammer: (get().powerUps.hammer || 0) - 1 };
       if (sfxEnabled) playBomb();
-
-      // Boss damage if hammering a boss tile
-      let newBossHp = get().bossHp;
-      if (newBoard[index].isBossTile) {
-        newBossHp = Math.max(0, newBossHp - 200);
-      }
-
-      const [r, c] = getRowCol(index);
-      const newParticles: Particle[] = [];
-      for (let p = 0; p < 8; p++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 2 + Math.random() * 4;
-        newParticles.push({
-          id: particleId(),
-          x: c, y: r,
-          color: '#ffffff',
-          dx: Math.cos(angle) * speed,
-          dy: Math.sin(angle) * speed,
-          life: 1,
-          size: 3 + Math.random() * 5,
-        });
-      }
-
-      set(state => ({
-        board: newBoard,
-        powerUps: newPowerUps,
-        hammerTarget: false,
-        selectedCell: null,
-        score: state.score + scoreGain,
-        particles: [...state.particles, ...newParticles],
-        bossHp: newBossHp,
-        bossDefeated: newBossHp <= 0 || state.bossDefeated,
-      }));
-
+      set({ board: newBoard, powerUps: newPowerUps, hammerTarget: false, phase: 'animating' });
       setTimeout(() => removeMatchedAndDrop(), 300);
     },
 
-    setHammerTarget: (active: boolean) => {
-      set({ hammerTarget: active, selectedCell: null });
-    },
-
-    tickFrenzy: () => {
-      const { frenzyMode, frenzyTimer } = get();
-      if (!frenzyMode) return;
-      const newTimer = frenzyTimer - 1;
-      if (newTimer <= 0) {
-        set({ frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1 });
-      } else {
-        set({ frenzyTimer: newTimer });
-      }
-    },
-
-    clearForgeCombo: () => {
-      set({ forgeComboDisplay: null });
-    },
-
-    processMatches,
-    removeMatchedAndDrop,
+    setHammerTarget: (active: boolean) => set({ hammerTarget: active }),
+    tickFrenzy: () => {},
+    clearForgeCombo: () => set({ forgeComboDisplay: null }),
     applyGravity: () => {},
-    checkWinLose,
-    findHint,
+    findHint: () => findHint(),
+    processMatches: () => processMatches(),
+    removeMatchedAndDrop: () => removeMatchedAndDrop(),
+    checkWinLose: () => checkWinLose(),
+
+    // ═══════════════════════════════════════════════════════════
+    // ─── NEW ACTIONS: Coins & Currency ────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    addCoins: (amount: number) => set(state => ({
+      coins: state.coins + amount,
+      totalCoinsEarned: state.totalCoinsEarned + amount,
+      lastCoinAward: amount,
+    })),
+
+    spendCoins: (amount: number): boolean => {
+      const { coins } = get();
+      if (coins < amount) return false;
+      set(state => ({ coins: state.coins - amount }));
+      return true;
+    },
+
+    // ═══════════════════════════════════════════════════════════
+    // ─── NEW ACTIONS: Aquarium ────────────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    buyAquariumItem: (itemId: string): boolean => {
+      const itemDef = AQUARIUM_ITEMS.find(i => i.id === itemId);
+      if (!itemDef) return false;
+      if (!get().spendCoins(itemDef.cost)) return false;
+      const newItem: OwnedAquariumItem = {
+        uid: aquariumUid(),
+        itemId: itemDef.id,
+        x: 10 + Math.random() * 80,
+        y: 30 + Math.random() * 50,
+        facingRight: Math.random() > 0.5,
+        speed: 0.5 + Math.random() * 2,
+        boughtAt: Date.now(),
+      };
+      set(state => ({ aquariumItems: [...state.aquariumItems, newItem] }));
+      return true;
+    },
+
+    getAquariumIncomePerMinute: (): number => {
+      const { aquariumItems } = get();
+      let total = 0;
+      for (const owned of aquariumItems) {
+        const def = AQUARIUM_ITEMS.find(i => i.id === owned.itemId);
+        if (def) total += def.coinIncome;
+      }
+      return total;
+    },
+
+    collectAquariumIncome: (): number => {
+      const { lastAquariumCollectTime } = get();
+      const now = Date.now();
+      const minutesElapsed = Math.max(0, (now - lastAquariumCollectTime) / 60000);
+      const incomePerMin = get().getAquariumIncomePerMinute();
+      const earned = Math.floor(incomePerMin * minutesElapsed);
+      if (earned > 0) {
+        set(state => ({
+          coins: state.coins + earned,
+          totalCoinsEarned: state.totalCoinsEarned + earned,
+          lastCoinAward: earned,
+          lastAquariumCollectTime: now,
+        }));
+      }
+      return earned;
+    },
+
+    goToAquarium: () => { set({ phase: 'aquarium' }); get().setMascotMessage(getWobbleMessage('aquarium'), 'silly'); },
+    goToShop: () => { set({ phase: 'shop' }); get().setMascotMessage(getWobbleMessage('shop'), 'excited'); },
+
+    setAquariumTheme: (themeId: string): boolean => {
+      const theme = AQUARIUM_THEMES.find(t => t.id === themeId);
+      if (!theme) return false;
+      if (theme.cost > 0 && !get().spendCoins(theme.cost)) return false;
+      set({ aquariumTheme: themeId });
+      return true;
+    },
+
+    // ═══════════════════════════════════════════════════════════
+    // ─── NEW ACTIONS: Shop ────────────────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    buyShopItem: (itemId: string): boolean => {
+      const itemDef = SHOP_ITEMS.find(i => i.id === itemId);
+      if (!itemDef) return false;
+      if (itemDef.costType === 'coins') {
+        if (!get().spendCoins(itemDef.cost)) return false;
+      }
+      // Apply the purchase
+      const newPowerUps = { ...get().powerUps };
+      switch (itemDef.id) {
+        case 'shop_hammer': newPowerUps.hammer = (newPowerUps.hammer || 0) + 3; break;
+        case 'shop_shuffle': newPowerUps.shuffle = (newPowerUps.shuffle || 0) + 3; break;
+        case 'shop_extraMoves': newPowerUps.extraMoves = (newPowerUps.extraMoves || 0) + 3; break;
+        case 'shop_megaPack': newPowerUps.hammer = (newPowerUps.hammer || 0) + 3; newPowerUps.shuffle = (newPowerUps.shuffle || 0) + 3; newPowerUps.extraMoves = (newPowerUps.extraMoves || 0) + 3; break;
+        case 'starter_pack': newPowerUps.hammer = (newPowerUps.hammer || 0) + 2; newPowerUps.shuffle = (newPowerUps.shuffle || 0) + 2; get().addCoins(50); break;
+        default: break;
+      }
+      set({ powerUps: newPowerUps });
+      return true;
+    },
+
+    // ═══════════════════════════════════════════════════════════
+    // ─── NEW ACTIONS: Revive ──────────────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    reviveWithCoins: (): boolean => {
+      const { reviveUsedThisLevel, coins } = get();
+      const cost = reviveUsedThisLevel ? 200 : 100;
+      if (coins < cost) return false;
+      set(state => ({
+        coins: state.coins - cost,
+        movesLeft: reviveUsedThisLevel ? 6 : 8,
+        phase: 'playing',
+        reviveUsedThisLevel: true,
+        reviveCount: state.reviveCount + 1,
+        frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1,
+      }));
+      get().setMascotMessage(getWobbleMessage('revive'), 'happy');
+      return true;
+    },
+
+    reviveWithAd: (): boolean => {
+      set(state => ({
+        movesLeft: 5,
+        phase: 'playing',
+        reviveUsedThisLevel: true,
+        reviveCount: state.reviveCount + 1,
+        adsWatched: state.adsWatched + 1,
+        lastAdWatchTime: Date.now(),
+        frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1,
+      }));
+      get().setMascotMessage(getWobbleMessage('revive'), 'happy');
+      return true;
+    },
+
+    reviveWithFreeAbility: (): boolean => {
+      set(state => ({
+        movesLeft: 3,
+        phase: 'playing',
+        reviveUsedThisLevel: true,
+        reviveCount: state.reviveCount + 1,
+        frenzyMode: false, frenzyTimer: 0, frenzyMultiplier: 1,
+      }));
+      get().setMascotMessage(getWobbleMessage('revive'), 'happy');
+      return true;
+    },
+
+    // ═══════════════════════════════════════════════════════════
+    // ─── NEW ACTIONS: Monetization ────────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    watchAdForCoins: () => {
+      set(state => ({
+        coins: state.coins + 50,
+        totalCoinsEarned: state.totalCoinsEarned + 50,
+        lastCoinAward: 50,
+        adsWatched: state.adsWatched + 1,
+        lastAdWatchTime: Date.now(),
+      }));
+      get().setMascotMessage(getWobbleMessage('coinsEarned'), 'excited');
+    },
+
+    watchAdForPowerUp: () => {
+      const types: PowerUpType[] = ['hammer', 'shuffle', 'extraMoves'];
+      const randomType = types[Math.floor(Math.random() * types.length)];
+      set(state => ({
+        powerUps: { ...state.powerUps, [randomType]: (state.powerUps[randomType] || 0) + 1 },
+        adsWatched: state.adsWatched + 1,
+        lastAdWatchTime: Date.now(),
+      }));
+    },
+
+    // ═══════════════════════════════════════════════════════════
+    // ─── NEW ACTIONS: Mascot ──────────────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    setMascotMessage: (msg: string, mood: MascotMood) => set({ mascotMessage: msg, mascotMood: mood, characterMessage: msg }),
+    clearMascotMessage: () => set({ mascotMessage: null, characterMessage: null }),
+
+    // ═══════════════════════════════════════════════════════════
+    // ─── NEW ACTIONS: Game Finished ───────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    goToGameFinished: () => {
+      set({ phase: 'gameFinished' });
+      get().setMascotMessage(getWobbleMessage('gameFinished'), 'celebrating');
+    },
   };
 });

@@ -161,8 +161,11 @@ export default function LevelSelect() {
   const levelStars = useGameStore(s => s.levelStars);
   const highScores = useGameStore(s => s.highScores);
   const totalStars = useGameStore(s => s.totalStars);
+  const coins = useGameStore(s => s.coins);
   const startLevel = useGameStore(s => s.startLevel);
   const goToTitle = useGameStore(s => s.goToTitle);
+  const goToAquarium = useGameStore(s => s.goToAquarium);
+  const goToShop = useGameStore(s => s.goToShop);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showScrollHint, setShowScrollHint] = useState(true);
 
@@ -221,10 +224,20 @@ export default function LevelSelect() {
 
         <motion.div className="text-center" initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
           <h1 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-cyan-400 via-purple-400 to-amber-400 bg-clip-text text-transparent mb-1">⚡ Storm Path</h1>
-          <div className="flex items-center justify-center gap-1.5">
-            <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-            <span className="text-sm font-bold text-amber-300">{totalStars}</span>
-            <span className="text-xs text-cyan-300/40">/ {LEVELS.length * 3} ⭐</span>
+          <div className="flex items-center justify-center gap-3">
+            <div className="flex items-center gap-1">
+              <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+              <span className="text-sm font-bold text-amber-300">{totalStars}</span>
+              <span className="text-xs text-cyan-300/40">/ {LEVELS.length * 3}</span>
+            </div>
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ background: 'rgba(255,214,0,0.08)', border: '1px solid rgba(255,214,0,0.15)' }}>
+              <span className="text-yellow-400 text-xs">💰</span>
+              <span className="text-xs font-bold text-yellow-300">{coins}</span>
+            </div>
+          </div>
+          <div className="flex items-center justify-center gap-2 mt-1">
+            <button onClick={goToAquarium} className="text-[9px] font-bold px-2 py-0.5 rounded" style={{ background: 'rgba(0,229,255,0.06)', border: '1px solid rgba(0,229,255,0.12)', color: '#00e5ff' }}>🐠 Aquarium</button>
+            <button onClick={goToShop} className="text-[9px] font-bold px-2 py-0.5 rounded" style={{ background: 'rgba(255,214,0,0.06)', border: '1px solid rgba(255,214,0,0.12)', color: '#ffd600' }}>🛒 Shop</button>
           </div>
         </motion.div>
       </div>

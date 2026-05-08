@@ -8,6 +8,9 @@ import GameBoard from '@/components/match3/GameBoard';
 import ScorePanel from '@/components/match3/ScorePanel';
 import LevelCompleteScreen from '@/components/match3/LevelCompleteScreen';
 import GameOverScreen from '@/components/match3/GameOverScreen';
+import Aquarium from '@/components/match3/Aquarium';
+import Shop from '@/components/match3/Shop';
+import GameFinishedScreen from '@/components/match3/GameFinishedScreen';
 
 // ─── Game Screen (Board + Score Panel) ────────────────────────────
 function GameScreen() {
@@ -30,7 +33,7 @@ function GameScreen() {
         <ScorePanel />
       </div>
 
-      {/* Overlays - rendered as fixed position inside the game screen */}
+      {/* Overlays */}
       {phase === 'levelComplete' && <LevelCompleteScreen />}
       {phase === 'gameOver' && <GameOverScreen />}
     </div>
@@ -47,6 +50,9 @@ export default function Home() {
       {phase === 'levelSelect' && <LevelSelect />}
       {(phase === 'playing' || phase === 'animating') && <GameScreen />}
       {(phase === 'levelComplete' || phase === 'gameOver') && <GameScreen />}
+      {phase === 'aquarium' && <Aquarium />}
+      {phase === 'shop' && <Shop />}
+      {phase === 'gameFinished' && <GameFinishedScreen />}
     </main>
   );
 }

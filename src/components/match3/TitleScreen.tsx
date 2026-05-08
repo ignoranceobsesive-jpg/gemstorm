@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useGameStore } from '@/game/match3/store';
 import { GEM_COLORS, CHAPTERS, Season, getSeasonParticleType, WeatherParticle } from '@/game/match3/types';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Star, Volume2, VolumeX, Zap, Flame } from 'lucide-react';
+import { Play, Star, Volume2, VolumeX, Zap, Flame, Coins, Fish, ShoppingBag } from 'lucide-react';
 import { startMusic, stopMusic, isMusicPlaying } from '@/game/match3/sound';
 
 function seededRandom(seed: number): number {
@@ -84,7 +84,11 @@ function TitleParticles() {
 export default function TitleScreen() {
   const totalStars = useGameStore(s => s.totalStars);
   const maxLevelUnlocked = useGameStore(s => s.maxLevelUnlocked);
+  const coins = useGameStore(s => s.coins);
+  const aquariumItems = useGameStore(s => s.aquariumItems);
   const goToMenu = useGameStore(s => s.goToMenu);
+  const goToAquarium = useGameStore(s => s.goToAquarium);
+  const goToShop = useGameStore(s => s.goToShop);
   const musicEnabled = useGameStore(s => s.musicEnabled);
   const toggleMusic = useGameStore(s => s.toggleMusic);
   const [mounted] = useState(() => true);
@@ -235,7 +239,7 @@ export default function TitleScreen() {
         {/* Stats */}
         {totalStars > 0 && (
           <motion.div
-            className="flex items-center justify-center gap-4 mb-6 text-sm"
+            className="flex items-center justify-center gap-3 mb-4 text-sm flex-wrap"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
@@ -245,8 +249,36 @@ export default function TitleScreen() {
               <span className="font-bold text-amber-300">{totalStars}</span>
             </div>
             <div className="bg-white/5 backdrop-blur-sm px-3 py-1.5 rounded-full border border-cyan-500/20 text-cyan-300/60">
-              Level <span className="font-bold text-cyan-400">{maxLevelUnlocked}</span> unlocked
+              Level <span className="font-bold text-cyan-400">{maxLevelUnlocked}</span>
             </div>
+            <div className="flex items-center gap-1.5 bg-white/5 backdrop-blur-sm px-3 py-1.5 rounded-full border border-yellow-500/20">
+              <Coins className="w-3.5 h-3.5 text-yellow-400" />
+              <span className="font-bold text-yellow-300">{coins}</span>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Quick nav: Aquarium + Shop */}
+        {totalStars > 0 && (
+          <motion.div className="flex items-center justify-center gap-3 mb-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.65 }}>
+            <motion.button
+              onClick={goToAquarium}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-cyan-300"
+              style={{ background: 'rgba(0,229,255,0.08)', border: '1px solid rgba(0,229,255,0.2)' }}
+              whileHover={{ scale: 1.05, background: 'rgba(0,229,255,0.12)' }}
+              whileTap={{ scale: 0.95 }}
+            >
+              <Fish className="w-3.5 h-3.5" />Aquarium {aquariumItems.length > 0 && <span className="text-[10px] opacity-50">({aquariumItems.length}🐟)</span>}
+            </motion.button>
+            <motion.button
+              onClick={goToShop}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-yellow-300"
+              style={{ background: 'rgba(255,214,0,0.08)', border: '1px solid rgba(255,214,0,0.2)' }}
+              whileHover={{ scale: 1.05, background: 'rgba(255,214,0,0.12)' }}
+              whileTap={{ scale: 0.95 }}
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />Shop
+            </motion.button>
           </motion.div>
         )}
 
