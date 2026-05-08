@@ -193,7 +193,9 @@ export default function Aquarium() {
   ];
 
   return (
-    <div className="w-full min-h-screen flex flex-col relative" style={{ background: '#050510' }}>
+    <div className="w-full min-h-screen flex flex-col relative" style={{ backgroundImage: 'url(/images/backgrounds/aquarium.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: '#050510' }}>
+      {/* Dark overlay for readability */}
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(5,5,16,0.75) 0%, rgba(5,5,16,0.5) 50%, rgba(5,5,16,0.75) 100%)' }} />
       {/* Header */}
       <div className="flex-shrink-0 p-3 flex items-center justify-between relative z-20" style={{ background: 'linear-gradient(180deg, rgba(5,5,16,0.95), rgba(5,5,16,0.7))' }}>
         <button onClick={goToMenu} className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'rgba(0,229,255,0.1)', border: '1px solid rgba(0,229,255,0.2)', color: '#00e5ff' }}>
@@ -204,7 +206,7 @@ export default function Aquarium() {
           <div className="text-[9px] text-cyan-300/50 font-bold">+{incomePerMin.toFixed(1)} coins/min</div>
         </div>
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full" style={{ background: 'rgba(255,214,0,0.1)', border: '1px solid rgba(255,214,0,0.2)' }}>
-          <Coins className="w-3.5 h-3.5 text-yellow-400" />
+          <img src="/images/ui/coin.png" alt="Coins" className="w-3.5 h-3.5 object-contain" />
           <span className="text-sm font-black text-yellow-400">{coins.toLocaleString()}</span>
         </div>
       </div>

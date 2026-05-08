@@ -13,6 +13,8 @@ function seededRandom(seed: number): number {
 
 const CANDY_ITEMS = ['⚡', '💣', '🔥', '💎', '⚡', '🚀', '💀', '⚡', '💥', '🔥'];
 
+const GEM_NAMES = ['ruby', 'sapphire', 'emerald', 'amethyst', 'topaz', 'diamond'] as const;
+
 // ─── Animated Energy Particles on Title ────────────────────────────
 function TitleParticles() {
   const [particles, setParticles] = useState<WeatherParticle[]>(() =>
@@ -94,9 +96,15 @@ export default function TitleScreen() {
     <div
       className="w-full min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden"
       style={{
-        background: 'linear-gradient(135deg, #050510 0%, #0a0a25 15%, #0d0d35 30%, #150020 45%, #0d0d35 55%, #0a0a25 70%, #050510 85%, #020208 100%)',
+        backgroundImage: 'url(/images/backgrounds/main_menu.png)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        backgroundColor: '#050510',
       }}
     >
+      {/* Gradient overlay on top of background image */}
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgba(5,5,16,0.7) 0%, rgba(10,10,37,0.5) 30%, rgba(21,0,32,0.6) 50%, rgba(10,10,37,0.5) 70%, rgba(5,5,16,0.7) 100%)' }} />
       {/* Animated star field - CSS only */}
       <div className="absolute inset-0">
         {Array.from({ length: 40 }, (_, i) => (
@@ -157,28 +165,30 @@ export default function TitleScreen() {
                 key={candy.id}
                 className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl shadow-lg animate-float"
                 style={{
-                  background: `linear-gradient(135deg, ${candy.color}, ${candy.glow})`,
-                  border: '2px solid rgba(255,255,255,0.3)',
-                  boxShadow: `0 4px 15px ${candy.color}44, 0 0 20px ${candy.color}22`,
                   animationDelay: `${i * 0.15}s`,
                   animationDuration: '1.5s',
                 }}
               >
-                <div className="w-full h-full flex items-center justify-center text-white text-lg sm:text-xl font-bold drop-shadow">
-                  {candy.emoji}
-                </div>
+                <img
+                  src={`/images/gems/${GEM_NAMES[i]}_64.png`}
+                  alt={candy.label}
+                  className="w-full h-full object-contain drop-shadow-lg"
+                  style={{ filter: `drop-shadow(0 4px 8px ${candy.color}66)` }}
+                />
               </div>
             ))}
           </div>
         </div>
 
         {/* Title */}
-        <h1
-          className="text-5xl sm:text-7xl font-black mb-2 animate-title-glow"
-          style={{
-            filter: 'drop-shadow(0 0 30px rgba(0,229,255,0.5)) drop-shadow(0 0 60px rgba(224,64,251,0.3))',
-          }}
-        >
+        <div className="mb-2 animate-title-glow" style={{ filter: 'drop-shadow(0 0 30px rgba(0,229,255,0.5)) drop-shadow(0 0 60px rgba(224,64,251,0.3))' }}>
+          <img
+            src="/images/showcase/logo_wide.png"
+            alt="GEMSTORM"
+            className="w-64 sm:w-80 mx-auto"
+          />
+        </div>
+        <h1 className="text-5xl sm:text-7xl font-black mb-2 animate-title-glow sr-only">
           <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-amber-400 bg-clip-text text-transparent">
             GEMSTORM
           </span>

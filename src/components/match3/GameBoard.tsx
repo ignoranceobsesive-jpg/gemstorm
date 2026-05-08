@@ -9,6 +9,40 @@ import WobbleMascot from './WobbleMascot';
 const BASE_CELL_SIZE = 56;
 const GAP = 4;
 
+const GEM_NAMES = ['ruby', 'sapphire', 'emerald', 'amethyst', 'topaz', 'diamond'] as const;
+
+const SEASON_BG: Record<string, string> = {
+  spring: '/images/backgrounds/game_board_forest.png',
+  summer: '/images/backgrounds/game_board_desert.png',
+  rainy: '/images/backgrounds/game_board_ocean.png',
+  autumn: '/images/backgrounds/game_board_fire.png',
+  winter: '/images/backgrounds/game_board_ice.png',
+  neon: '/images/backgrounds/game_board_night.png',
+  candy: '/images/backgrounds/game_board.png',
+  crystal: '/images/backgrounds/game_board_ocean.png',
+  mystic: '/images/backgrounds/game_board_space.png',
+  cosmic: '/images/backgrounds/game_board_space.png',
+};
+
+const COMBO_IMAGES: Record<string, string> = {
+  sweet: '/images/effects/combo_text_sweet.png',
+  great: '/images/effects/combo_text_great.png',
+  super: '/images/effects/combo_text_amazing.png',
+  mega: '/images/effects/combo_text_legendary.png',
+  legendary: '/images/effects/combo_text_legendary.png',
+};
+
+function getGemSprite(type: number, size: number): string {
+  const sizeSuffix = size >= 96 ? '256' : size >= 48 ? '128' : size >= 32 ? '64' : '32';
+  return `/images/gems/${GEM_NAMES[type]}_${sizeSuffix}.png`;
+}
+
+function getSpecialSprite(special: string, size: number): string | null {
+  if (special === 'none') return null;
+  const sizeSuffix = size >= 96 ? '256' : size >= 48 ? '128' : size >= 32 ? '64' : '32';
+  return `/images/gems/${special}_${sizeSuffix}.png`;
+}
+
 // ─── Season Background Component - DRAMATIC ─────────────────────
 function SeasonBackground({ season }: { season: string }) {
   const chapter = CHAPTERS.find(c => c.season === season) || CHAPTERS[0];
@@ -121,8 +155,10 @@ function SeasonBackground({ season }: { season: string }) {
     }
   };
 
+  const bgImage = SEASON_BG[season] || '/images/backgrounds/game_board.png';
+
   return (
-    <div className="absolute inset-0 overflow-hidden" style={getBackgroundStyle()}>
+    <div className="absolute inset-0 overflow-hidden" style={{ ...getBackgroundStyle(), backgroundImage: `url(${bgImage})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
       {lightning && <div className="absolute inset-0 bg-white/15 z-10 pointer-events-none transition-opacity" />}
       <div className="absolute top-[5%] left-[10%] w-60 h-60 rounded-full blur-3xl opacity-15" style={{ background: chapter.colors.accent }} />
       <div className="absolute bottom-[10%] right-[5%] w-72 h-72 rounded-full blur-3xl opacity-10" style={{ background: chapter.colors.particle }} />
@@ -187,16 +223,17 @@ function Gem({
         </motion.div>
       )}
 
+      {/* Gem sprite image */}
       <div className="absolute inset-0 rounded-2xl overflow-hidden" style={{
-        background: `linear-gradient(145deg, ${candy.color}, ${candy.glow})`,
-        boxShadow: isSelected ? `0 0 0 3px white, 0 0 25px ${candy.color}55, 0 6px 20px rgba(0,0,0,0.3)` : `0 4px 12px ${candy.color}44, 0 2px 4px rgba(0,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -2px 4px rgba(0,0,0,0.15)`,
+        boxShadow: isSelected ? `0 0 0 3px white, 0 0 25px ${candy.color}55, 0 6px 20px rgba(0,0,0,0.3)` : `0 4px 12px ${candy.color}44, 0 2px 4px rgba(0,0,0,0.2)`,
         border: isSelected ? '3px solid white' : '2px solid rgba(255,255,255,0.4)',
       }}>
-        <div className="absolute inset-x-[8%] top-[6%] h-[38%] rounded-full" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.08))' }} />
-        <div className="absolute inset-x-0 bottom-0 h-[25%]" style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.15), transparent)' }} />
-        <div className="absolute inset-0 flex items-center justify-center" style={{ fontSize: cellSize * 0.52, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.3))', lineHeight: 1 }}>{candyEmoji}</div>
-        <div className="absolute bg-white rounded-full" style={{ width: cellSize * 0.1, height: cellSize * 0.1, top: cellSize * 0.1, left: cellSize * 0.13, opacity: 0.75, boxShadow: '0 0 4px rgba(255,255,255,0.9)' }} />
-        <div className="absolute bg-white rounded-full" style={{ width: cellSize * 0.06, height: cellSize * 0.06, top: cellSize * 0.2, left: cellSize * 0.26, opacity: 0.55 }} />
+        <img
+          src={special !== 'none' ? (getSpecialSprite(special, cellSize) || getGemSprite(type, cellSize)) : getGemSprite(type, cellSize)}
+          alt={candy.label}
+          className="w-full h-full object-contain"
+          draggable={false}
+        />
         {special !== 'none' && <div className="absolute inset-0 flex items-center justify-center z-10"><SpecialBadge special={special} cellSize={cellSize} /></div>}
       </div>
     </motion.button>
@@ -490,12 +527,16 @@ export default function GameBoard() {
         <AnimatePresence>
           {combo >= 2 && !frenzyMode && (
             <motion.div className="absolute -top-12 left-1/2 -translate-x-1/2 pointer-events-none z-20" initial={{ opacity: 0, scale: 0.3, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.3 }}>
-              <div className="px-6 py-2.5 rounded-full font-black text-sm tracking-wide shadow-xl text-white" style={{
+              <div className="flex items-center gap-2 px-4 py-2 rounded-full shadow-xl" style={{
                 background: combo >= 5 ? 'linear-gradient(135deg, #ffd600, #ff6d00)' : combo >= 4 ? 'linear-gradient(135deg, #ff9100, #ff6d00)' : combo >= 3 ? 'linear-gradient(135deg, #ff3d7f, #ff0844)' : 'linear-gradient(135deg, #aa00ff, #7c0dff)',
                 boxShadow: `0 4px 25px ${chapter.colors.accent}55`,
-                textShadow: '0 2px 4px rgba(0,0,0,0.3)',
               }}>
-                {combo >= 5 ? '🔥 MEGA' : combo >= 4 ? '⚡ SUPER' : combo >= 3 ? '💥 GREAT' : '⚡ SWEET'} ×{combo}
+                <img
+                  src={combo >= 5 ? COMBO_IMAGES.mega : combo >= 4 ? COMBO_IMAGES.super : combo >= 3 ? COMBO_IMAGES.great : COMBO_IMAGES.sweet}
+                  alt={combo >= 5 ? 'MEGA' : combo >= 4 ? 'SUPER' : combo >= 3 ? 'GREAT' : 'SWEET'}
+                  className="h-6 object-contain"
+                />
+                <span className="font-black text-sm text-white" style={{ textShadow: '0 2px 4px rgba(0,0,0,0.3)' }}>×{combo}</span>
               </div>
             </motion.div>
           )}

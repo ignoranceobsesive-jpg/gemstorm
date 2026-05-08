@@ -73,7 +73,9 @@ export default function GameOverScreen() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg1}ee, ${chapter.colors.bg2}ee, ${chapter.colors.bg3}ee)`, backdropFilter: 'blur(12px)' }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundImage: 'url(/images/backgrounds/game_over.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: chapter.colors.bg1, backdropFilter: 'blur(12px)' }}>
+      {/* Overlay gradient */}
+      <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg1}cc, ${chapter.colors.bg2}cc, ${chapter.colors.bg3}cc)` }} />
       {/* Ad modal */}
       <AnimatePresence>
         {showAdModal && <AdModal onComplete={handleAdComplete} onCancel={() => setShowAdModal(false)} />}

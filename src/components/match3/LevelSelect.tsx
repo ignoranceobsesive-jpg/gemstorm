@@ -47,12 +47,38 @@ function LevelNode({ level, isUnlocked, stars, highScore, onPlay, index }: { lev
   const isEven = index % 2 === 0;
   const offsetX = isEven ? '10%' : '60%';
 
+  // Determine level node image
+  const levelNodeImg = !isUnlocked
+    ? '/images/ui/level_node_locked.png'
+    : stars >= 3
+      ? '/images/ui/level_node_perfect.png'
+      : stars >= 1
+        ? '/images/ui/level_node_completed.png'
+        : '/images/ui/level_node_unlocked.png';
+
+  // Level thumb image (padded to 3 digits)
+  const thumbNum = String(level.id).padStart(3, '0');
+  const thumbImg = `/images/levels/level_thumb_${thumbNum}.png`;
+
   return (
     <div className="relative flex items-center justify-center py-3" style={{ paddingLeft: offsetX }}>
       <div className="absolute left-1/2 top-0 bottom-0 w-0.5 opacity-15" style={{ background: chapter.colors.accent, boxShadow: `0 0 4px ${chapter.colors.accent}33` }} />
 
       <motion.button onClick={isUnlocked ? onPlay : undefined} disabled={!isUnlocked} className={`relative z-10 rounded-2xl p-3 min-w-[140px] text-left transition-all ${isUnlocked ? 'cursor-pointer hover:scale-105 active:scale-95' : 'cursor-not-allowed opacity-40'}`} style={{ background: `linear-gradient(145deg, ${chapter.colors.bg1}ee, ${chapter.colors.bg2}cc)`, border: `2px solid ${isUnlocked ? `${chapter.colors.accent}33` : 'rgba(80,80,80,0.2)'}`, boxShadow: isUnlocked ? `0 4px 20px ${chapter.colors.accent}15, inset 0 0 10px ${chapter.colors.accent}06` : 'none' }} whileHover={isUnlocked ? { y: -2, boxShadow: `0 6px 30px ${chapter.colors.accent}22` } : {}} whileTap={isUnlocked ? { scale: 0.97 } : {}}>
-        {!isUnlocked && <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 z-10"><Lock className="w-5 h-5 text-gray-500" /></div>}
+        {!isUnlocked && <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 z-10"><img src="/images/ui/level_node_locked.png" alt="Locked" className="w-8 h-8 object-contain opacity-60" /></div>}
+
+        {/* Level node status image */}
+        <div className="absolute top-1 left-1 w-6 h-6">
+          <img src={levelNodeImg} alt="" className="w-full h-full object-contain" />
+        </div>
+
+        {/* Level thumbnail */}
+        {isUnlocked && (
+          <div className="w-full h-12 rounded-lg overflow-hidden mb-1">
+            <img src={thumbImg} alt={`Level ${level.id}`} className="w-full h-full object-cover" />
+          </div>
+        )}
+
         <div className="flex items-center justify-between mb-1">
           <span className="text-[9px] font-black uppercase tracking-[0.2em]" style={{ color: `${chapter.colors.accent}88` }}>LVL {level.id}</span>
           <span className="text-lg">{level.emoji}</span>
@@ -78,7 +104,7 @@ function LevelNode({ level, isUnlocked, stars, highScore, onPlay, index }: { lev
 
         <div className="flex items-center gap-0.5 mb-1">
           {[1, 2, 3].map(s => (
-            <Star key={s} className={`w-3.5 h-3.5 ${s <= stars ? 'text-amber-400 fill-amber-400' : 'text-gray-600/30'}`} />
+            <img key={s} src={s <= stars ? '/images/ui/star_filled.png' : '/images/ui/star_empty.png'} alt={s <= stars ? 'Star' : 'Empty'} className="w-3.5 h-3.5 object-contain" />
           ))}
         </div>
         <div className="flex items-center justify-between text-[8px] opacity-25">
@@ -199,7 +225,9 @@ export default function LevelSelect() {
   };
 
   return (
-    <div className="w-full h-screen flex flex-col relative overflow-hidden" style={{ background: 'linear-gradient(180deg, #050510 0%, #0a0a25 15%, #0d0d35 30%, #150020 50%, #0d0d35 70%, #0a0a25 85%, #050510 100%)' }}>
+    <div className="w-full h-screen flex flex-col relative overflow-hidden" style={{ backgroundImage: 'url(/images/backgrounds/level_select.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: '#050510' }}>
+      {/* Gradient overlay */}
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(5,5,16,0.6) 0%, rgba(10,10,37,0.4) 30%, rgba(13,13,53,0.5) 50%, rgba(10,10,37,0.4) 70%, rgba(5,5,16,0.6) 100%)' }} />
       <StormCloud delay={0} left="5%" top="5%" scale={1.2} />
       <StormCloud delay={2} left="40%" top="8%" scale={0.8} />
       <StormCloud delay={4} left="70%" top="3%" scale={1} />

@@ -12,14 +12,34 @@ interface WobbleMascotProps {
   onMessageDismiss?: () => void;
 }
 
-const MOOD_COLORS: Record<MascotMood, { body: string; eyes: string; cheeks: string; glow: string }> = {
-  happy: { body: '#7c4dff', eyes: '#ffffff', cheeks: '#ff9eb5', glow: '#b388ff' },
-  excited: { body: '#ff6d00', eyes: '#ffffff', cheeks: '#ff5252', glow: '#ffab40' },
-  worried: { body: '#ffc107', eyes: '#ffffff', cheeks: '#ffe082', glow: '#ffd54f' },
-  sad: { body: '#42a5f5', eyes: '#ffffff', cheeks: '#90caf9', glow: '#64b5f6' },
-  celebrating: { body: '#e040fb', eyes: '#ffffff', cheeks: '#f48fb1', glow: '#ea80fc' },
-  thinking: { body: '#26c6da', eyes: '#ffffff', cheeks: '#80deea', glow: '#4dd0e1' },
-  silly: { body: '#66bb6a', eyes: '#ffffff', cheeks: '#a5d6a7', glow: '#81c784' },
+const MOOD_IMAGES: Record<MascotMood, string> = {
+  happy: '/images/characters/mascot_happy.png',
+  excited: '/images/characters/mascot_excited.png',
+  worried: '/images/characters/mascot_sad.png',
+  sad: '/images/characters/mascot_sad.png',
+  celebrating: '/images/characters/mascot_excited.png',
+  thinking: '/images/characters/mascot_wink.png',
+  silly: '/images/characters/mascot_wink.png',
+};
+
+const MOOD_IDLE_IMAGES: Record<MascotMood, string[]> = {
+  happy: ['/images/characters/mascot_idle_0.png', '/images/characters/mascot_idle_1.png', '/images/characters/mascot_idle_2.png', '/images/characters/mascot_idle_3.png'],
+  excited: ['/images/characters/mascot_idle_0.png', '/images/characters/mascot_idle_1.png', '/images/characters/mascot_idle_2.png', '/images/characters/mascot_idle_3.png'],
+  worried: ['/images/characters/mascot_idle_0.png', '/images/characters/mascot_idle_1.png', '/images/characters/mascot_idle_2.png', '/images/characters/mascot_idle_3.png'],
+  sad: ['/images/characters/mascot_idle_0.png', '/images/characters/mascot_idle_1.png', '/images/characters/mascot_idle_2.png', '/images/characters/mascot_idle_3.png'],
+  celebrating: ['/images/characters/mascot_idle_0.png', '/images/characters/mascot_idle_1.png', '/images/characters/mascot_idle_2.png', '/images/characters/mascot_idle_3.png'],
+  thinking: ['/images/characters/mascot_idle_0.png', '/images/characters/mascot_idle_1.png', '/images/characters/mascot_idle_2.png', '/images/characters/mascot_idle_3.png'],
+  silly: ['/images/characters/mascot_idle_0.png', '/images/characters/mascot_idle_1.png', '/images/characters/mascot_idle_2.png', '/images/characters/mascot_idle_3.png'],
+};
+
+const MOOD_COLORS: Record<MascotMood, { glow: string }> = {
+  happy: { glow: '#b388ff' },
+  excited: { glow: '#ffab40' },
+  worried: { glow: '#ffd54f' },
+  sad: { glow: '#64b5f6' },
+  celebrating: { glow: '#ea80fc' },
+  thinking: { glow: '#4dd0e1' },
+  silly: { glow: '#81c784' },
 };
 
 const MOOD_EMOJI: Record<MascotMood, string> = {
@@ -31,6 +51,7 @@ export default function WobbleMascot({ mood = 'happy', message, size = 'md', sho
   const colors = MOOD_COLORS[mood];
   const sizeMap = { sm: 48, md: 72, lg: 96 };
   const s = sizeMap[size];
+  const [idleFrame, setIdleFrame] = useState(0);
 
   useEffect(() => {
     if (message && showMessage && onMessageDismiss) {
@@ -39,8 +60,19 @@ export default function WobbleMascot({ mood = 'happy', message, size = 'md', sho
     }
   }, [message, showMessage, onMessageDismiss]);
 
+  // Animate idle frames
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setIdleFrame(prev => (prev + 1) % 4);
+    }, 400);
+    return () => clearInterval(interval);
+  }, []);
+
   const isExcited = mood === 'excited' || mood === 'celebrating';
   const isSad = mood === 'sad' || mood === 'worried';
+
+  // Pick the appropriate mascot image
+  const mascotImg = isExcited || isSad ? MOOD_IMAGES[mood] : MOOD_IDLE_IMAGES[mood][idleFrame];
 
   return (
     <div className="flex flex-col items-center">
@@ -74,7 +106,7 @@ export default function WobbleMascot({ mood = 'happy', message, size = 'md', sho
         )}
       </AnimatePresence>
 
-      {/* Wobble Body */}
+      {/* Wobble Body - now using mascot images */}
       <motion.div
         className="relative"
         animate={{
@@ -100,111 +132,22 @@ export default function WobbleMascot({ mood = 'happy', message, size = 'md', sho
           transition={{ rotate: { duration: 6, repeat: Infinity, ease: 'linear' }, scale: { duration: 2, repeat: Infinity } }}
         />
 
-        {/* Body */}
+        {/* Mascot image */}
         <div
           className="rounded-full relative overflow-hidden shadow-xl"
           style={{
             width: s,
             height: s,
-            background: `radial-gradient(circle at 35% 35%, ${colors.glow}, ${colors.body})`,
-            boxShadow: `0 8px 25px ${colors.body}44, 0 0 40px ${colors.glow}22`,
+            boxShadow: `0 8px 25px ${colors.glow}44, 0 0 40px ${colors.glow}22`,
             border: `3px solid ${colors.glow}55`,
           }}
         >
-          {/* Highlight */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              top: '8%',
-              left: '15%',
-              width: '35%',
-              height: '25%',
-              background: 'linear-gradient(180deg, rgba(255,255,255,0.5), rgba(255,255,255,0.05))',
-              borderRadius: '50%',
-            }}
+          <img
+            src={mascotImg}
+            alt={`Mascot ${mood}`}
+            className="w-full h-full object-contain"
+            draggable={false}
           />
-
-          {/* Face */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            {/* Eyes */}
-            <div className="flex gap-2 mb-1">
-              <motion.div
-                className="rounded-full"
-                style={{
-                  width: s * 0.16,
-                  height: s * 0.18,
-                  background: colors.eyes,
-                  boxShadow: `0 0 8px rgba(255,255,255,0.3)`,
-                }}
-                animate={isSad ? { scaleY: [1, 0.5, 1] } : mood === 'thinking' ? { y: [0, -2, 0] } : { scaleY: [1, 1, 0.1, 1] }}
-                transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 2 }}
-              >
-                <div
-                  className="absolute rounded-full"
-                  style={{
-                    width: '50%',
-                    height: '55%',
-                    top: '25%',
-                    left: '25%',
-                    background: '#1a1a2e',
-                  }}
-                />
-                <div
-                  className="absolute rounded-full"
-                  style={{
-                    width: '25%',
-                    height: '25%',
-                    top: '20%',
-                    right: '20%',
-                    background: 'rgba(255,255,255,0.8)',
-                  }}
-                />
-              </motion.div>
-              <motion.div
-                className="rounded-full"
-                style={{
-                  width: s * 0.16,
-                  height: s * 0.18,
-                  background: colors.eyes,
-                  boxShadow: `0 0 8px rgba(255,255,255,0.3)`,
-                }}
-                animate={isSad ? { scaleY: [1, 0.5, 1] } : mood === 'thinking' ? { y: [0, -2, 0] } : { scaleY: [1, 1, 0.1, 1] }}
-                transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 2 }}
-              >
-                <div
-                  className="absolute rounded-full"
-                  style={{ width: '50%', height: '55%', top: '25%', left: '25%', background: '#1a1a2e' }}
-                />
-                <div
-                  className="absolute rounded-full"
-                  style={{ width: '25%', height: '25%', top: '20%', right: '20%', background: 'rgba(255,255,255,0.8)' }}
-                />
-              </motion.div>
-            </div>
-
-            {/* Cheeks */}
-            <div className="absolute flex justify-between" style={{ top: '55%', left: '10%', right: '10%' }}>
-              <div className="rounded-full opacity-40" style={{ width: s * 0.12, height: s * 0.08, background: colors.cheeks }} />
-              <div className="rounded-full opacity-40" style={{ width: s * 0.12, height: s * 0.08, background: colors.cheeks }} />
-            </div>
-
-            {/* Mouth */}
-            <motion.div
-              className="mt-0.5"
-              animate={isExcited ? { scaleY: [1, 1.3, 1] } : isSad ? { borderRadius: ['50% 50% 0 0', '50% 50% 0 0'] } : {}}
-              transition={{ duration: 0.5, repeat: isExcited ? Infinity : 0 }}
-            >
-              {isExcited ? (
-                <div className="rounded-full" style={{ width: s * 0.2, height: s * 0.15, background: '#1a1a2e', borderRadius: '0 0 50% 50%' }} />
-              ) : isSad ? (
-                <div style={{ width: s * 0.15, height: s * 0.06, borderBottom: `2px solid #1a1a2e`, borderRadius: '50% 50% 0 0' }} />
-              ) : mood === 'silly' ? (
-                <div style={{ width: s * 0.18, height: s * 0.04, background: '#1a1a2e', borderRadius: '0 0 50% 50%' }} />
-              ) : (
-                <div style={{ width: s * 0.12, height: s * 0.06, borderBottom: `2px solid #1a1a2e`, borderRadius: '0 0 50% 50%' }} />
-              )}
-            </motion.div>
-          </div>
         </div>
 
         {/* Sparkle effects for celebrating */}

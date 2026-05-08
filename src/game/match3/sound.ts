@@ -1,541 +1,230 @@
-// ─── Synthesized Sound System with Background Music ────────────────
-// All sounds are generated procedurally - zero copyright issues!
+// ─── Audio File Playback System ─────────────────────────────────────
+// Loads and plays real WAV audio files from /audio/sfx/ and /audio/music/
 
-let audioCtx: AudioContext | null = null;
-let masterGain: GainNode | null = null;
-let sfxGain: GainNode | null = null;
-let musicGain: GainNode | null = null;
-let musicPlaying = false;
-let musicNodes: OscillatorNode[] = [];
-let musicTimeouts: ReturnType<typeof setTimeout>[] = [];
-let musicInterval: ReturnType<typeof setInterval> | null = null;
+// ─── Volume State ──────────────────────────────────────────────────
+let sfxVolume = 0.5;
+let musicVolume = 0.12;
+const SFX_POOL_SIZE = 12;
 
-function getCtx(): AudioContext {
-  if (!audioCtx) {
-    audioCtx = new AudioContext();
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.6;
-    masterGain.connect(audioCtx.destination);
+// ─── Audio Element Pool for SFX ────────────────────────────────────
+// Reuse Audio elements to avoid creating new objects on every play.
+// The pool allows overlapping sounds (e.g. rapid match combos).
+const sfxPool: HTMLAudioElement[] = [];
+let sfxPoolIndex = 0;
 
-    sfxGain = audioCtx.createGain();
-    sfxGain.gain.value = 0.5;
-    sfxGain.connect(masterGain);
-
-    musicGain = audioCtx.createGain();
-    musicGain.gain.value = 0.12;
-    musicGain.connect(masterGain);
+function getSfxElement(): HTMLAudioElement {
+  if (sfxPool.length < SFX_POOL_SIZE) {
+    const el = new Audio();
+    el.volume = sfxVolume;
+    sfxPool.push(el);
+    return el;
   }
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
+  const el = sfxPool[sfxPoolIndex % SFX_POOL_SIZE];
+  sfxPoolIndex++;
+  // Stop any currently playing sound on this element before reuse
+  el.pause();
+  el.currentTime = 0;
+  return el;
 }
 
-function getSfxGain(): GainNode {
-  getCtx();
-  return sfxGain!;
+// ─── Music State ───────────────────────────────────────────────────
+let musicEl: HTMLAudioElement | null = null;
+let musicPlaying = false;
+let currentSeason = 'spring';
+
+// ─── Autoplay Policy ───────────────────────────────────────────────
+// Browsers block audio playback until the user interacts with the page.
+// We track whether we've unlocked and attempt to resume on first play.
+let audioUnlocked = false;
+
+function unlockAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  // Some browsers still need a user-gesture resume; we handle that
+  // by calling play() inside click/keydown handlers which these
+  // functions already are.
 }
 
-function getMusicGain(): GainNode {
-  getCtx();
-  return musicGain!;
+if (typeof document !== 'undefined') {
+  const unlockHandler = () => {
+    audioUnlocked = true;
+    document.removeEventListener('click', unlockHandler);
+    document.removeEventListener('keydown', unlockHandler);
+    document.removeEventListener('touchstart', unlockHandler);
+  };
+  document.addEventListener('click', unlockHandler, { once: true });
+  document.addEventListener('keydown', unlockHandler, { once: true });
+  document.addEventListener('touchstart', unlockHandler, { once: true });
 }
 
-// ─── Sound Effects ──────────────────────────────────────────────────
+// ─── SFX Playback Helper ──────────────────────────────────────────
+function playSfx(path: string): void {
+  try {
+    const el = getSfxElement();
+    el.src = path;
+    el.volume = sfxVolume;
+    el.play().catch(() => {
+      // Autoplay blocked – will work after user interaction
+    });
+  } catch {
+    // Silently fail – audio is non-critical
+  }
+}
+
+// ─── Sound Effect Functions ────────────────────────────────────────
 
 export function playSwap() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(600, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 0.1);
-  g.gain.setValueAtTime(0.3, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
-  osc.connect(g).connect(gain);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.15);
+  playSfx('/audio/sfx/gem_swap.wav');
 }
 
 export function playMatch(comboLevel: number = 1) {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const baseFreq = 500 + comboLevel * 100;
-  const notes = [baseFreq, baseFreq * 1.25, baseFreq * 1.5];
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.08);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.08 + 0.2);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + i * 0.08);
-    osc.stop(ctx.currentTime + i * 0.08 + 0.25);
-  });
+  const idx = Math.min(Math.max(Math.round(comboLevel), 1), 5);
+  playSfx(`/audio/sfx/match_0${idx}.wav`);
 }
 
 export function playBomb() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const bufferSize = ctx.sampleRate * 0.4;
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2);
-  }
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.4, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 800;
-  source.connect(filter).connect(g).connect(gain);
-  source.start(ctx.currentTime);
-  const osc = ctx.createOscillator();
-  const g2 = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(120, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(30, ctx.currentTime + 0.3);
-  g2.gain.setValueAtTime(0.5, ctx.currentTime);
-  g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
-  osc.connect(g2).connect(gain);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.35);
+  playSfx('/audio/sfx/bomb_explode.wav');
 }
 
 export function playLightning() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  for (let i = 0; i < 6; i++) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.value = 800 + i * 400;
-    g.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.04);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.04 + 0.08);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + i * 0.04);
-    osc.stop(ctx.currentTime + i * 0.04 + 0.1);
-  }
+  playSfx('/audio/sfx/lightning_strike.wav');
 }
 
 export function playRainbow() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const notes = [523, 659, 784, 1047, 1319, 1568];
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.1);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.3);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + i * 0.1);
-    osc.stop(ctx.currentTime + i * 0.1 + 0.35);
-  });
+  playSfx('/audio/sfx/rainbow_activate.wav');
 }
 
 export function playCross() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const osc1 = ctx.createOscillator();
-  const osc2 = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc1.type = 'square';
-  osc1.frequency.value = 440;
-  osc2.type = 'sawtooth';
-  osc2.frequency.setValueAtTime(880, ctx.currentTime);
-  osc2.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.3);
-  g.gain.setValueAtTime(0.15, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-  osc1.connect(g);
-  osc2.connect(g);
-  g.connect(gain);
-  osc1.start(ctx.currentTime);
-  osc2.start(ctx.currentTime);
-  osc1.stop(ctx.currentTime + 0.35);
-  osc2.stop(ctx.currentTime + 0.35);
+  playSfx('/audio/sfx/cross_blast.wav');
 }
 
 export function playLevelComplete() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const melody = [523, 659, 784, 1047, 784, 1047, 1319];
-  const durations = [0.12, 0.12, 0.12, 0.2, 0.12, 0.12, 0.4];
-  let time = ctx.currentTime;
-  melody.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(0.3, time);
-    g.gain.exponentialRampToValueAtTime(0.001, time + durations[i] + 0.05);
-    osc.connect(g).connect(gain);
-    osc.start(time);
-    osc.stop(time + durations[i] + 0.1);
-    time += durations[i];
-  });
+  playSfx('/audio/sfx/level_complete.wav');
 }
 
 export function playGameOver() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const notes = [440, 370, 311, 261];
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.2);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.2 + 0.3);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + i * 0.2);
-    osc.stop(ctx.currentTime + i * 0.2 + 0.35);
-  });
+  playSfx('/audio/sfx/game_over.wav');
 }
 
 export function playClick() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.value = 1000;
-  g.gain.setValueAtTime(0.15, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
-  osc.connect(g).connect(gain);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.07);
+  playSfx('/audio/sfx/button_click.wav');
 }
 
 export function playShuffle() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  for (let i = 0; i < 5; i++) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = 300 + Math.random() * 500;
-    g.gain.setValueAtTime(0.1, ctx.currentTime + i * 0.06);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.06 + 0.08);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + i * 0.06);
-    osc.stop(ctx.currentTime + i * 0.06 + 0.1);
-  }
+  playSfx('/audio/sfx/chain_reaction.wav');
 }
 
 export function playInvalidSwap() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'square';
-  osc.frequency.setValueAtTime(200, ctx.currentTime);
-  osc.frequency.setValueAtTime(150, ctx.currentTime + 0.08);
-  g.gain.setValueAtTime(0.12, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
-  osc.connect(g).connect(gain);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.16);
+  playSfx('/audio/sfx/ui_negative_01.wav');
 }
+
+// Combo levels map to named combo sounds:
+//   1 → sweet, 2 → great, 3 → super, 4 → mega, 5+ → legendary
+const COMBO_FILES = [
+  '/audio/sfx/combo_sweet.wav',
+  '/audio/sfx/combo_great.wav',
+  '/audio/sfx/combo_super.wav',
+  '/audio/sfx/combo_mega.wav',
+  '/audio/sfx/combo_legendary.wav',
+];
 
 export function playCombo(level: number) {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const baseFreq = 600 + level * 150;
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(baseFreq * 2, ctx.currentTime + 0.15);
-  g.gain.setValueAtTime(0.3, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-  osc.connect(g).connect(gain);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.3);
+  const idx = Math.min(Math.max(level, 1), COMBO_FILES.length) - 1;
+  playSfx(COMBO_FILES[idx]);
 }
 
-// ─── UNIQUE: Frenzy Mode Sound ──────────────────────────────────────
 export function playFrenzyActivate() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  // Rising power-up sound
-  const osc1 = ctx.createOscillator();
-  const g1 = ctx.createGain();
-  osc1.type = 'sawtooth';
-  osc1.frequency.setValueAtTime(200, ctx.currentTime);
-  osc1.frequency.exponentialRampToValueAtTime(2000, ctx.currentTime + 0.5);
-  g1.gain.setValueAtTime(0.2, ctx.currentTime);
-  g1.gain.setValueAtTime(0.25, ctx.currentTime + 0.3);
-  g1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-  osc1.connect(g1).connect(gain);
-  osc1.start(ctx.currentTime);
-  osc1.stop(ctx.currentTime + 0.65);
-
-  // Impact chord
-  const chord = [523, 659, 784, 1047];
-  chord.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(0.15, ctx.currentTime + 0.4);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4 + 0.4);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + 0.4);
-    osc.stop(ctx.currentTime + 0.8);
-  });
+  playSfx('/audio/sfx/powerup_activate_01.wav');
 }
 
-// ─── UNIQUE: Boss Hit Sound ─────────────────────────────────────────
 export function playBossHit() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  // Impact + metallic ring
-  const bufferSize = ctx.sampleRate * 0.15;
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 3);
-  }
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.3, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'highpass';
-  filter.frequency.value = 1000;
-  source.connect(filter).connect(g).connect(gain);
-  source.start(ctx.currentTime);
-
-  // Metallic ring
-  const osc = ctx.createOscillator();
-  const g2 = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.value = 800;
-  g2.gain.setValueAtTime(0.2, ctx.currentTime);
-  g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
-  osc.connect(g2).connect(gain);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.35);
+  playSfx('/audio/sfx/rumble.wav');
 }
 
-// ─── UNIQUE: Boss Defeat Sound ──────────────────────────────────────
 export function playBossDefeat() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  // Epic descending explosion
-  const osc1 = ctx.createOscillator();
-  const g1 = ctx.createGain();
-  osc1.type = 'sawtooth';
-  osc1.frequency.setValueAtTime(1200, ctx.currentTime);
-  osc1.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.8);
-  g1.gain.setValueAtTime(0.3, ctx.currentTime);
-  g1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1);
-  osc1.connect(g1).connect(gain);
-  osc1.start(ctx.currentTime);
-  osc1.stop(ctx.currentTime + 1.05);
-
-  // Victory notes
-  const notes = [523, 659, 784, 1047, 1319];
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(0.25, ctx.currentTime + 0.3 + i * 0.1);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3 + i * 0.1 + 0.3);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + 0.3 + i * 0.1);
-    osc.stop(ctx.currentTime + 0.3 + i * 0.1 + 0.35);
-  });
+  playSfx('/audio/sfx/victory_fanfare.wav');
 }
 
-// ─── UNIQUE: Gem Forge Combo Sound ──────────────────────────────────
 export function playForgeCombo() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  // Power building + release
-  for (let i = 0; i < 8; i++) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = i < 4 ? 'sawtooth' : 'square';
-    osc.frequency.value = 200 + i * 200;
-    g.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.05);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.05 + 0.15);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + i * 0.05);
-    osc.stop(ctx.currentTime + i * 0.05 + 0.2);
-  }
-  // Final boom
-  const bufferSize = ctx.sampleRate * 0.5;
-  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.5);
-  }
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.35, ctx.currentTime + 0.35);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.85);
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 600;
-  source.connect(filter).connect(g).connect(gain);
-  source.start(ctx.currentTime + 0.35);
+  playSfx('/audio/sfx/special_create.wav');
 }
 
-// ─── UNIQUE: Power-Up Use Sound ─────────────────────────────────────
 export function playPowerUp() {
-  const ctx = getCtx();
-  const gain = getSfxGain();
-  const notes = [600, 800, 1000, 1200];
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.06);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.06 + 0.15);
-    osc.connect(g).connect(gain);
-    osc.start(ctx.currentTime + i * 0.06);
-    osc.stop(ctx.currentTime + i * 0.06 + 0.2);
-  });
+  playSfx('/audio/sfx/power_up.wav');
 }
 
-// ─── Background Music System ────────────────────────────────────────
-const MUSIC_SCALES: Record<string, number[]> = {
-  spring:  [261, 294, 330, 349, 392, 440, 494, 523],
-  summer:  [294, 330, 370, 392, 440, 494, 554, 587],
-  rainy:   [261, 293, 311, 349, 370, 415, 466, 523],
-  autumn:  [261, 294, 311, 349, 392, 415, 466, 523],
-  winter:  [261, 293, 311, 349, 392, 440, 466, 523],
-  neon:    [261, 311, 370, 392, 466, 494, 554, 622],
-  candy:   [294, 330, 370, 440, 494, 554, 587, 659],
-  crystal: [261, 349, 392, 523, 587, 698, 784, 1047],
-  mystic:  [220, 247, 261, 330, 370, 392, 440, 494],
-  cosmic:  [196, 220, 261, 294, 349, 392, 440, 523],
+// ─── Background Music ─────────────────────────────────────────────
+
+const SEASON_MUSIC: Record<string, string> = {
+  spring:  '/audio/music/game_play_01.wav',
+  summer:  '/audio/music/game_play_01.wav',
+  rainy:   '/audio/music/game_play_03.wav',
+  autumn:  '/audio/music/game_play_02.wav',
+  winter:  '/audio/music/game_play_03.wav',
+  neon:    '/audio/music/main_menu.wav',
+  candy:   '/audio/music/game_play_01.wav',
+  crystal: '/audio/music/game_play_04.wav',
+  mystic:  '/audio/music/mysterious.wav',
+  cosmic:  '/audio/music/boss_battle.wav',
 };
 
-function playMusicNote(freq: number, duration: number, type: OscillatorType = 'sine', volume = 0.08) {
-  const ctx = getCtx();
-  const gain = getMusicGain();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = type;
-  osc.frequency.value = freq;
-  g.gain.setValueAtTime(volume, ctx.currentTime);
-  g.gain.setValueAtTime(volume * 0.8, ctx.currentTime + duration * 0.6);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-  osc.connect(g).connect(gain);
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + duration);
-  musicNodes.push(osc);
-}
-
-function playMusicChord(freqs: number[], duration: number, volume = 0.04) {
-  freqs.forEach(f => playMusicNote(f, duration, 'sine', volume));
-}
-
-function playBassNote(freq: number, duration: number) {
-  playMusicNote(freq / 2, duration, 'triangle', 0.06);
-}
-
-function generateMusicLoop(season: string) {
-  const scale = MUSIC_SCALES[season] || MUSIC_SCALES.spring;
-  const tempo = season === 'neon' ? 0.15 : season === 'cosmic' ? 0.4 : 0.25;
-
-  const melodyPattern = [];
-  for (let i = 0; i < 8; i++) {
-    melodyPattern.push(scale[Math.floor(Math.random() * scale.length)]);
-  }
-
-  const bassRoot = scale[0];
-  const bassFifth = scale[4];
-
-  let noteIndex = 0;
-  let beat = 0;
-
-  function playBeat() {
-    if (!musicPlaying) return;
-
-    const beatInMeasure = beat % 8;
-
-    if (beatInMeasure % 2 === 0) {
-      const note = melodyPattern[noteIndex % melodyPattern.length];
-      playMusicNote(note, tempo * 1.8, 'sine', 0.06);
-      noteIndex++;
-    }
-
-    if (beatInMeasure === 0) {
-      playBassNote(bassRoot, tempo * 3);
-    } else if (beatInMeasure === 4) {
-      playBassNote(bassFifth, tempo * 3);
-    }
-
-    if (beatInMeasure === 0 && beat % 16 < 8) {
-      playMusicChord([scale[0], scale[2], scale[4]], tempo * 4, 0.025);
-    } else if (beatInMeasure === 0 && beat % 16 >= 8) {
-      playMusicChord([scale[1], scale[3], scale[5]], tempo * 4, 0.025);
-    }
-
-    if ((season === 'neon' || season === 'cosmic') && beatInMeasure === 0) {
-      playMusicNote(scale[Math.floor(Math.random() * 3)] * 2, tempo * 8, 'sawtooth', 0.015);
-    }
-
-    beat++;
-
-    if (beat % 32 === 0) {
-      for (let i = 0; i < melodyPattern.length; i++) {
-        melodyPattern[i] = scale[Math.floor(Math.random() * scale.length)];
-      }
-    }
-  }
-
-  musicInterval = setInterval(playBeat, tempo * 1000);
+function getMusicPath(season: string): string {
+  return SEASON_MUSIC[season] || SEASON_MUSIC.spring;
 }
 
 export function startMusic(season: string = 'spring') {
   if (musicPlaying) return;
+  currentSeason = season;
   musicPlaying = true;
-  generateMusicLoop(season);
+
+  if (musicEl) {
+    musicEl.pause();
+    musicEl.removeAttribute('src');
+  }
+
+  musicEl = new Audio();
+  musicEl.loop = true;
+  musicEl.volume = musicVolume;
+  musicEl.src = getMusicPath(season);
+
+  musicEl.play().catch(() => {
+    // Autoplay blocked – will start after user interaction
+  });
 }
 
 export function stopMusic() {
   musicPlaying = false;
-  if (musicInterval) {
-    clearInterval(musicInterval);
-    musicInterval = null;
+  if (musicEl) {
+    musicEl.pause();
+    musicEl.currentTime = 0;
   }
-  musicNodes.forEach(n => {
-    try { n.stop(); } catch {}
-  });
-  musicNodes = [];
-  musicTimeouts.forEach(t => clearTimeout(t));
-  musicTimeouts = [];
 }
 
 export function changeMusicSeason(season: string) {
-  if (musicPlaying) {
-    stopMusic();
-    musicPlaying = true;
-    generateMusicLoop(season);
+  if (!musicPlaying) return;
+  if (season === currentSeason) return;
+
+  currentSeason = season;
+  if (musicEl) {
+    const wasPlaying = !musicEl.paused;
+    musicEl.pause();
+    musicEl.src = getMusicPath(season);
+    musicEl.currentTime = 0;
+    if (wasPlaying) {
+      musicEl.play().catch(() => {});
+    }
   }
 }
 
 export function setMusicVolume(vol: number) {
-  const g = getMusicGain();
-  g.gain.setValueAtTime(vol * 0.2, getCtx().currentTime);
+  musicVolume = Math.max(0, Math.min(1, vol));
+  if (musicEl) {
+    musicEl.volume = musicVolume;
+  }
 }
 
 export function setSfxVolume(vol: number) {
-  const g = getSfxGain();
-  g.gain.setValueAtTime(vol * 0.5, getCtx().currentTime);
+  sfxVolume = Math.max(0, Math.min(1, vol));
 }
 
 export function isMusicPlaying(): boolean {

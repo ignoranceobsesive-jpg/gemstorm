@@ -48,7 +48,9 @@ export default function LevelCompleteScreen() {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg1}ee, ${chapter.colors.bg2}ee, ${chapter.colors.bg3}ee)`, backdropFilter: 'blur(12px)' }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundImage: 'url(/images/backgrounds/level_complete.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: chapter.colors.bg1, backdropFilter: 'blur(12px)' }}>
+      {/* Overlay gradient */}
+      <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg1}cc, ${chapter.colors.bg2}cc, ${chapter.colors.bg3}cc)` }} />
       {/* Confetti */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {Array.from({ length: isBossLevel && bossDefeated ? 60 : 40 }, (_, i) => (
@@ -81,7 +83,7 @@ export default function LevelCompleteScreen() {
         {/* Trophy */}
         <motion.div className="mb-2" initial={{ scale: 0, rotate: -180 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', delay: 0.2 }}>
           <div className="w-14 h-14 mx-auto rounded-full flex items-center justify-center shadow-lg" style={{ background: 'linear-gradient(135deg, #ff9100, #ff6d00)', border: '3px solid rgba(255,255,255,0.3)', boxShadow: '0 4px 20px rgba(255,145,0,0.3)' }}>
-            <Trophy className="w-7 h-7 text-white drop-shadow" />
+            <img src="/images/ui/crown.png" alt="Victory" className="w-7 h-7 object-contain" />
           </div>
         </motion.div>
 
@@ -98,7 +100,12 @@ export default function LevelCompleteScreen() {
         <div className="flex items-center justify-center gap-5 mb-3">
           {[1, 2, 3].map(s => (
             <motion.div key={s} initial={{ scale: 0, y: 20 }} animate={s <= showStars ? { scale: 1, y: 0 } : { scale: 0.6, y: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 15, delay: s * 0.3 }}>
-              <Star className={`w-12 h-12 transition-all duration-300 ${s <= Math.min(stars, showStars) ? 'text-amber-400 fill-amber-400 drop-shadow-[0_2px_8px_rgba(251,191,36,0.4)]' : 'text-gray-600/30'}`} />
+              <img
+                src={s <= Math.min(stars, showStars) ? '/images/ui/star_filled.png' : '/images/ui/star_empty.png'}
+                alt={s <= Math.min(stars, showStars) ? 'Star' : 'Empty'}
+                className="w-12 h-12 object-contain transition-all duration-300"
+                style={s <= Math.min(stars, showStars) ? { filter: 'drop-shadow(0 2px 8px rgba(251,191,36,0.4))' } : {}}
+              />
             </motion.div>
           ))}
         </div>

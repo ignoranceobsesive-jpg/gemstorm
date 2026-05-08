@@ -46,7 +46,7 @@ export default function ScorePanel() {
   const bossProgress = bossMaxHp > 0 ? Math.max(0, bossHp / bossMaxHp) : 0;
 
   return (
-    <div className="flex flex-col gap-3 p-3 h-full relative overflow-hidden" style={{ background: `linear-gradient(180deg, ${chapter.colors.bg1} 0%, ${chapter.colors.bg2}ee 40%, ${chapter.colors.bg1} 100%)` }}>
+    <div className="flex flex-col gap-3 p-3 h-full relative overflow-hidden" style={{ backgroundImage: 'url(/images/ui/panel_dark.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: `${chapter.colors.bg1}` }}>
       {/* Ambient glow effects */}
       <div className="absolute top-0 left-0 w-full h-32 pointer-events-none" style={{ background: `radial-gradient(ellipse at 50% 0%, ${frenzyMode ? 'rgba(255,145,0,0.15)' : `${chapter.colors.accent}15`}, transparent 70%)` }} />
       <div className="absolute bottom-0 left-0 w-full h-20 pointer-events-none" style={{ background: `radial-gradient(ellipse at 50% 100%, ${chapter.colors.accent}10, transparent 70%)` }} />
@@ -138,9 +138,11 @@ export default function ScorePanel() {
           </div>
         </div>
 
-        <div className="relative h-5 rounded-xl overflow-hidden" style={{ background: `${chapter.colors.accent}0a`, border: `1px solid ${chapter.colors.accent}22`, boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.3)' }}>
+        {/* Progress bar with image assets */}
+        <div className="relative h-5 rounded-xl overflow-hidden" style={{ backgroundImage: 'url(/images/ui/progress_bar_bg.png)', backgroundSize: '100% 100%', border: `1px solid ${chapter.colors.accent}22`, boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.3)' }}>
           <motion.div className="absolute inset-y-0 left-0 rounded-xl" style={{
-            background: progress >= 1 ? 'linear-gradient(90deg, #00e676, #69f0ae, #00e676)' : frenzyMode ? 'linear-gradient(90deg, #ff9100, #ff6d00, #ff3d7f)' : `linear-gradient(90deg, ${chapter.colors.accent}cc, ${chapter.colors.accent}, ${chapter.colors.particle}aa)`,
+            backgroundImage: 'url(/images/ui/progress_bar_fill.png)',
+            backgroundSize: '100% 100%',
             boxShadow: progress >= 1 ? '0 0 20px rgba(0,230,118,0.4), 0 0 40px rgba(0,230,118,0.15)' : frenzyMode ? '0 0 20px rgba(255,145,0,0.4)' : `0 0 16px ${chapter.colors.accent}55, 0 0 30px ${chapter.colors.accent}22`,
           }} initial={{ width: 0 }} animate={{ width: `${Math.max(progress * 100, 2)}%` }} key={pulseKey} transition={{ type: 'spring', stiffness: 60, damping: 12 }}>
             <div className="absolute inset-x-0 top-0 h-[45%] rounded-t-xl" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.35), transparent)' }} />
@@ -163,7 +165,7 @@ export default function ScorePanel() {
               const filled = score >= targetScore * threshold;
               return (
                 <motion.div key={s} className="w-4 h-4 flex items-center justify-center" animate={filled ? { scale: [1, 1.2, 1] } : {}} transition={{ duration: 0.4, repeat: filled ? 1 : 0 }}>
-                  <span style={{ fontSize: 12, opacity: filled ? 1 : 0.2, filter: filled ? `drop-shadow(0 0 4px ${chapter.colors.accent})` : 'none' }}>⭐</span>
+                  <img src={filled ? '/images/ui/star_filled.png' : '/images/ui/star_empty.png'} alt="" className="w-full h-full object-contain" style={{ filter: filled ? `drop-shadow(0 0 4px ${chapter.colors.accent})` : 'none' }} />
                 </motion.div>
               );
             })}
@@ -175,7 +177,7 @@ export default function ScorePanel() {
       {/* STATS ROW */}
       <div className="grid grid-cols-2 gap-2">
         {/* Moves card */}
-        <motion.div className="relative rounded-2xl p-3 text-center overflow-hidden" style={{ background: `linear-gradient(145deg, ${chapter.colors.bg2}cc, ${chapter.colors.bg1}cc)`, border: isLowMoves ? '2px solid #ff174488' : `2px solid ${chapter.colors.accent}22`, boxShadow: isLowMoves ? '0 0 20px rgba(255,23,68,0.2)' : `0 0 12px ${chapter.colors.accent}08` }} animate={isLowMoves ? { scale: [1, 1.02, 1] } : {}} transition={{ duration: 0.5, repeat: isLowMoves ? Infinity : 0 }}>
+        <motion.div className="relative rounded-2xl p-3 text-center overflow-hidden" style={{ backgroundImage: 'url(/images/ui/moves_counter.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: `${chapter.colors.bg2}cc`, border: isLowMoves ? '2px solid #ff174488' : `2px solid ${chapter.colors.accent}22`, boxShadow: isLowMoves ? '0 0 20px rgba(255,23,68,0.2)' : `0 0 12px ${chapter.colors.accent}08` }} animate={isLowMoves ? { scale: [1, 1.02, 1] } : {}} transition={{ duration: 0.5, repeat: isLowMoves ? Infinity : 0 }}>
           {isLowMoves && <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(circle at 50% 50%, rgba(255,23,68,0.1), transparent 70%)' }} />}
           <div className="relative">
             <div className="text-[8px] font-black uppercase tracking-[0.2em] mb-1" style={{ color: isLowMoves ? '#ff1744' : `${chapter.colors.accent}66` }}>{isLowMoves ? <Skull className="w-3 h-3 inline mr-1" /> : <Zap className="w-3 h-3 inline mr-1" />}Moves</div>
@@ -196,7 +198,7 @@ export default function ScorePanel() {
       </div>
 
       {/* SCORE DISPLAY */}
-      <div className="relative rounded-2xl p-4 text-center overflow-hidden" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg2}ee, ${chapter.colors.bg1}ee)`, border: `2px solid ${chapter.colors.accent}33`, boxShadow: `0 0 25px ${chapter.colors.accent}15, inset 0 0 20px ${chapter.colors.accent}08` }}>
+      <div className="relative rounded-2xl p-4 text-center overflow-hidden" style={{ backgroundImage: 'url(/images/ui/score_display.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: `${chapter.colors.bg2}ee`, border: `2px solid ${chapter.colors.accent}33`, boxShadow: `0 0 25px ${chapter.colors.accent}15, inset 0 0 20px ${chapter.colors.accent}08` }}>
         <motion.div className="absolute inset-0 rounded-2xl pointer-events-none" style={{ boxShadow: `inset 0 0 15px ${chapter.colors.accent}10` }} animate={{ boxShadow: [`inset 0 0 15px ${chapter.colors.accent}10`, `inset 0 0 25px ${chapter.colors.accent}20`, `inset 0 0 15px ${chapter.colors.accent}10`] }} transition={{ duration: 2, repeat: Infinity }} />
         <div className="relative">
           <div className="flex items-center justify-center gap-2 mb-2">
@@ -252,7 +254,7 @@ export default function ScorePanel() {
       {/* COIN DISPLAY & NAV */}
       <div className="flex gap-2">
         <div className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl" style={{ background: 'rgba(255,214,0,0.06)', border: '1px solid rgba(255,214,0,0.12)' }}>
-          <Coins className="w-3 h-3 text-yellow-400" />
+          <img src="/images/ui/coin.png" alt="Coins" className="w-3.5 h-3.5 object-contain" />
           <span className="text-xs font-black text-yellow-400">{coins}</span>
         </div>
         <button onClick={goToAquarium} className="flex-1 py-2 rounded-xl text-[9px] font-bold flex items-center justify-center gap-1" style={{ background: 'rgba(0,229,255,0.06)', border: '1px solid rgba(0,229,255,0.12)', color: '#00e5ff' }}>

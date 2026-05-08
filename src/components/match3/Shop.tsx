@@ -193,7 +193,9 @@ export default function Shop() {
   const aquariumShopItems = AQUARIUM_ITEMS.filter(i => i.rarity !== 'common').slice(0, 8); // Show top items
 
   return (
-    <div className="w-full min-h-screen flex flex-col relative" style={{ background: '#050510' }}>
+    <div className="w-full min-h-screen flex flex-col relative" style={{ backgroundImage: 'url(/images/backgrounds/shop.png)', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: '#050510' }}>
+      {/* Dark overlay for readability */}
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(5,5,16,0.85) 0%, rgba(5,5,16,0.7) 50%, rgba(5,5,16,0.85) 100%)' }} />
       {/* Ad overlay */}
       <AnimatePresence>
         {showAd && <AdOverlay onComplete={handleAdComplete} onCancel={() => setShowAd(false)} />}
@@ -217,7 +219,7 @@ export default function Shop() {
           </h1>
         </div>
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full" style={{ background: 'rgba(255,214,0,0.1)', border: '1px solid rgba(255,214,0,0.2)' }}>
-          <Coins className="w-3.5 h-3.5 text-yellow-400" />
+          <img src="/images/ui/coin.png" alt="Coins" className="w-3.5 h-3.5 object-contain" />
           <span className="text-sm font-black text-yellow-400">{coins.toLocaleString()}</span>
         </div>
       </div>
