@@ -8,7 +8,7 @@ import { Star, Lock, Play, ArrowLeft, ChevronDown, Zap, Flame } from 'lucide-rea
 
 function StormCloud({ delay, left, top, scale = 1 }: { delay: number; left: string; top: string; scale?: number }) {
   return (
-    <motion.div className="absolute pointer-events-none select-none" style={{ left, top }} initial={{ opacity: 0, x: -100 }} animate={{ opacity: 0.12, x: [0, 40, 0] }} transition={{ opacity: { duration: 1, delay }, x: { duration: 20 + delay * 3, repeat: Infinity, ease: 'easeInOut' } }}>
+    <motion.div className="absolute pointer-events-none select-none" style={{ left, top }} animate={{ opacity: 0.12, x: [0, 40, 0] }} transition={{ opacity: { duration: 1, delay }, x: { duration: 20 + delay * 3, repeat: Infinity, ease: 'easeInOut' } }}>
       <svg width={120 * scale} height={60 * scale} viewBox="0 0 120 60" fill="none">
         <ellipse cx="60" cy="40" rx="50" ry="18" fill="#1a1a3e" />
         <ellipse cx="35" cy="32" rx="30" ry="20" fill="#1a1a3e" />
@@ -27,7 +27,7 @@ function EnergyParticle({ delay, left, top, color }: { delay: number; left: stri
 
 function ChapterNode({ chapter, isUnlocked }: { chapter: typeof CHAPTERS[0]; isUnlocked: boolean }) {
   return (
-    <motion.div className="relative py-6 px-4 text-center" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>
+    <div className="relative py-6 px-4 text-center">
       <div className="inline-flex items-center gap-3 px-6 py-3 rounded-2xl shadow-lg" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg1}f0, ${chapter.colors.bg2}f0)`, border: `2px solid ${chapter.colors.accent}44`, boxShadow: `0 4px 25px ${chapter.colors.accent}22, inset 0 0 15px ${chapter.colors.accent}08` }}>
         <span className="text-3xl">{chapter.emoji}</span>
         <div className="text-left">
@@ -36,9 +36,9 @@ function ChapterNode({ chapter, isUnlocked }: { chapter: typeof CHAPTERS[0]; isU
         </div>
       </div>
       {isUnlocked && (
-        <motion.p className="mt-3 text-xs max-w-xs mx-auto leading-relaxed px-4 py-2 rounded-xl" style={{ color: `${chapter.colors.accent}88`, background: `${chapter.colors.bg2}66`, border: `1px solid ${chapter.colors.accent}15` }} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 0.8, y: 0 }} transition={{ delay: 0.3 }}>📖 {chapter.storyIntro}</motion.p>
+        <p className="mt-3 text-xs max-w-xs mx-auto leading-relaxed px-4 py-2 rounded-xl" style={{ color: `${chapter.colors.accent}88`, background: `${chapter.colors.bg2}66`, border: `1px solid ${chapter.colors.accent}15` }}>📖 {chapter.storyIntro}</p>
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -48,7 +48,7 @@ function LevelNode({ level, isUnlocked, stars, highScore, onPlay, index }: { lev
   const offsetX = isEven ? '10%' : '60%';
 
   return (
-    <motion.div className="relative flex items-center justify-center py-3" style={{ paddingLeft: offsetX }} initial={{ opacity: 0, x: isEven ? -30 : 30, y: 10 }} animate={{ opacity: 1, x: 0, y: 0 }} transition={{ delay: index * 0.02, duration: 0.3 }}>
+    <div className="relative flex items-center justify-center py-3" style={{ paddingLeft: offsetX }}>
       <div className="absolute left-1/2 top-0 bottom-0 w-0.5 opacity-15" style={{ background: chapter.colors.accent, boxShadow: `0 0 4px ${chapter.colors.accent}33` }} />
 
       <motion.button onClick={isUnlocked ? onPlay : undefined} disabled={!isUnlocked} className={`relative z-10 rounded-2xl p-3 min-w-[140px] text-left transition-all ${isUnlocked ? 'cursor-pointer hover:scale-105 active:scale-95' : 'cursor-not-allowed opacity-40'}`} style={{ background: `linear-gradient(145deg, ${chapter.colors.bg1}ee, ${chapter.colors.bg2}cc)`, border: `2px solid ${isUnlocked ? `${chapter.colors.accent}33` : 'rgba(80,80,80,0.2)'}`, boxShadow: isUnlocked ? `0 4px 20px ${chapter.colors.accent}15, inset 0 0 10px ${chapter.colors.accent}06` : 'none' }} whileHover={isUnlocked ? { y: -2, boxShadow: `0 6px 30px ${chapter.colors.accent}22` } : {}} whileTap={isUnlocked ? { scale: 0.97 } : {}}>
@@ -93,7 +93,7 @@ function LevelNode({ level, isUnlocked, stars, highScore, onPlay, index }: { lev
           </div>
         )}
       </motion.button>
-    </motion.div>
+    </div>
   );
 }
 
@@ -103,7 +103,7 @@ function DailyChallengeCard({ onPlay }: { onPlay: () => void }) {
   const dailyCompleted = useGameStore(s => s.dailyCompleted);
 
   return (
-    <motion.div className="mx-2 sm:mx-4" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+    <div className="mx-2 sm:mx-4">
       <div className="relative rounded-2xl p-4 overflow-hidden" style={{ background: 'linear-gradient(135deg, rgba(0,229,255,0.08), rgba(170,0,255,0.08), rgba(255,214,0,0.08))', border: '2px solid rgba(0,229,255,0.25)', boxShadow: '0 4px 30px rgba(0,229,255,0.1)' }}>
         {/* Shimmer effect */}
         <motion.div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(90deg, transparent, rgba(0,229,255,0.05), transparent)' }} animate={{ x: ['-100%', '200%'] }} transition={{ duration: 3, repeat: Infinity }} />
@@ -135,24 +135,23 @@ function DailyChallengeCard({ onPlay }: { onPlay: () => void }) {
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
 // ─── UNIQUE: Power-Up Inventory Display ────────────────────────────
 function PowerUpInventory() {
   const powerUps = useGameStore(s => s.powerUps);
-  const total = (powerUps.hammer || 0) + (powerUps.shuffle || 0) + (powerUps.extraMoves || 0);
 
   return (
-    <motion.div className="mx-2 sm:mx-4 mt-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
+    <div className="mx-2 sm:mx-4 mt-3">
       <div className="rounded-xl p-2.5 flex items-center justify-center gap-4" style={{ background: 'rgba(0,229,255,0.04)', border: '1px solid rgba(0,229,255,0.1)' }}>
         <span className="text-[8px] font-black uppercase tracking-wider text-cyan-400/50">💎 Inventory:</span>
         <span className="text-xs">🔨 ×{powerUps.hammer || 0}</span>
         <span className="text-xs">🔀 ×{powerUps.shuffle || 0}</span>
         <span className="text-xs">➕ ×{powerUps.extraMoves || 0}</span>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -195,7 +194,6 @@ export default function LevelSelect() {
   }));
 
   const handleDailyPlay = () => {
-    // Use a seed-based level for daily challenge
     const dailyLevel = 1 + (new Date().getDate() % 10);
     startLevel(dailyLevel);
   };
@@ -218,11 +216,11 @@ export default function LevelSelect() {
 
       {/* Fixed header */}
       <div className="flex-shrink-0 relative z-10 pt-4 px-4">
-        <motion.button onClick={goToTitle} className="absolute top-4 left-4 w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-110 z-10" style={{ background: 'rgba(0,229,255,0.08)', border: '1px solid rgba(0,229,255,0.2)', color: '#00e5ff' }} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+        <motion.button onClick={goToTitle} className="absolute top-4 left-4 w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-110 z-10" style={{ background: 'rgba(0,229,255,0.08)', border: '1px solid rgba(0,229,255,0.2)', color: '#00e5ff' }} whileTap={{ scale: 0.9 }}>
           <ArrowLeft className="w-5 h-5" />
         </motion.button>
 
-        <motion.div className="text-center" initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
+        <div className="text-center">
           <h1 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-cyan-400 via-purple-400 to-amber-400 bg-clip-text text-transparent mb-1">⚡ Storm Path</h1>
           <div className="flex items-center justify-center gap-3">
             <div className="flex items-center gap-1">
@@ -239,7 +237,7 @@ export default function LevelSelect() {
             <button onClick={goToAquarium} className="text-[9px] font-bold px-2 py-0.5 rounded" style={{ background: 'rgba(0,229,255,0.06)', border: '1px solid rgba(0,229,255,0.12)', color: '#00e5ff' }}>🐠 Aquarium</button>
             <button onClick={goToShop} className="text-[9px] font-bold px-2 py-0.5 rounded" style={{ background: 'rgba(255,214,0,0.06)', border: '1px solid rgba(255,214,0,0.12)', color: '#ffd600' }}>🛒 Shop</button>
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {/* Scrollable level map */}
@@ -266,22 +264,22 @@ export default function LevelSelect() {
                   })}
                 </div>
                 <div className="flex justify-center py-4">
-                  <motion.div className="w-1 h-12 rounded-full opacity-20" style={{ background: chapter.colors.accent, boxShadow: `0 0 8px ${chapter.colors.accent}33` }} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: 0.2 }} />
+                  <div className="w-1 h-12 rounded-full opacity-20" style={{ background: chapter.colors.accent, boxShadow: `0 0 8px ${chapter.colors.accent}33` }} />
                 </div>
               </div>
             );
           })}
 
-          <motion.div className="text-center py-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
+          <div className="text-center py-8">
             <div className="text-4xl mb-2">🏆</div>
             <div className="text-sm font-black bg-gradient-to-r from-cyan-400 to-amber-400 bg-clip-text text-transparent">Dominate all 100 levels to become the Gemstorm Overlord!</div>
-          </motion.div>
+          </div>
         </div>
       </div>
 
       <AnimatePresence>
         {showScrollHint && (
-          <motion.div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: [0, 8, 0] }} exit={{ opacity: 0, y: 10 }} transition={{ y: { duration: 1.5, repeat: Infinity }, opacity: { duration: 0.3 } }}>
+          <motion.div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20" animate={{ y: [0, 8, 0] }} exit={{ opacity: 0, y: 10 }} transition={{ y: { duration: 1.5, repeat: Infinity }, opacity: { duration: 0.3 } }}>
             <div className="flex flex-col items-center gap-1 rounded-full px-4 py-2 shadow-lg" style={{ background: 'rgba(0,229,255,0.08)', border: '1px solid rgba(0,229,255,0.2)' }}>
               <span className="text-[10px] font-bold text-cyan-400">Scroll to explore</span>
               <ChevronDown className="w-4 h-4 text-cyan-400" />

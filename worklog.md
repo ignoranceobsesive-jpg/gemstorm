@@ -35,3 +35,21 @@ Stage Summary:
 - Shop with power-ups, aquarium items, coin packs, and ad simulation
 - Wobble mascot appears in-game with contextual mood-based messages
 - Coin system connects all features: earn from gameplay → spend in shop/aquarium → earn passive income
+---
+Task ID: 1
+Agent: main
+Task: Fix framer-motion SSR hydration issue causing game to appear then disappear
+
+Work Log:
+- Identified root cause: framer-motion's `initial={{ opacity: 0 }}` on many components caused content to flash visible (SSR) then disappear (client hydration sets opacity:0)
+- Fixed page.tsx: Added `useSyncExternalStore`-based `useIsClient()` hook that returns false on server, true on client. Before client mount, shows a simple LoadingScreen with no framer-motion
+- Fixed TitleScreen.tsx: Removed all `initial={{ opacity: 0 }}` states, replaced with safe animations (scale, bounce, pulse) that don't hide content
+- Fixed LevelSelect.tsx: Removed all `initial={{ opacity: 0 }}` states from primary content, kept only AnimatePresence-based exit animations for conditional elements
+- Fixed ScorePanel.tsx: Removed `initial={{ opacity: 0, scale: 0.8 }}` and `initial={{ opacity: 0, y: -10 }}` from conditional overlays
+- Build succeeds, lint passes, dev server returns HTTP 200 with 21KB of content
+
+Stage Summary:
+- Key fix: useSyncExternalStore-based hydration guard in page.tsx prevents SSR/client mismatch
+- LoadingScreen (no framer-motion) shown during SSR, game components render fresh client-side
+- All components updated to not use opacity:0 as initial state for primary content
+- Game should now be visible in the Preview Panel without the flash-then-disappear bug

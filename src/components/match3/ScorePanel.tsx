@@ -54,7 +54,7 @@ export default function ScorePanel() {
       {/* ─── UNIQUE: Frenzy Mode Banner ──────────────────────── */}
       <AnimatePresence>
         {frenzyMode && (
-          <motion.div className="relative rounded-2xl p-3 text-center overflow-hidden" style={{ background: 'linear-gradient(135deg, rgba(255,145,0,0.2), rgba(255,23,68,0.15))', border: '2px solid rgba(255,145,0,0.4)', boxShadow: '0 0 30px rgba(255,145,0,0.2)' }} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
+          <motion.div className="relative rounded-2xl p-3 text-center overflow-hidden" style={{ background: 'linear-gradient(135deg, rgba(255,145,0,0.2), rgba(255,23,68,0.15))', border: '2px solid rgba(255,145,0,0.4)', boxShadow: '0 0 30px rgba(255,145,0,0.2)' }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
             <motion.div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,145,0,0.1), transparent)' }} animate={{ x: ['-100%', '200%'] }} transition={{ duration: 1.5, repeat: Infinity }} />
             <div className="relative">
               <div className="flex items-center justify-center gap-2 mb-1">
@@ -87,7 +87,7 @@ export default function ScorePanel() {
 
       {/* ─── UNIQUE: Boss HP Bar ──────────────────────────────── */}
       {isBossLevel && !bossDefeated && (
-        <motion.div className="relative rounded-2xl p-3 overflow-hidden" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg2}cc, ${chapter.colors.bg1}cc)`, border: '2px solid rgba(255,23,68,0.4)', boxShadow: '0 0 20px rgba(255,23,68,0.15), inset 0 0 15px rgba(255,23,68,0.06)' }} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
+        <motion.div className="relative rounded-2xl p-3 overflow-hidden" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg2}cc, ${chapter.colors.bg1}cc)`, border: '2px solid rgba(255,23,68,0.4)', boxShadow: '0 0 20px rgba(255,23,68,0.15), inset 0 0 15px rgba(255,23,68,0.06)' }} animate={{ opacity: 1, y: 0 }}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <span className="text-xl">{bossEmoji}</span>

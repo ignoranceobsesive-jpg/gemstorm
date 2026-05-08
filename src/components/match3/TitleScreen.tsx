@@ -91,7 +91,6 @@ export default function TitleScreen() {
   const goToShop = useGameStore(s => s.goToShop);
   const musicEnabled = useGameStore(s => s.musicEnabled);
   const toggleMusic = useGameStore(s => s.toggleMusic);
-  const [mounted] = useState(() => true);
 
   const handlePlay = () => {
     if (musicEnabled) {
@@ -109,7 +108,7 @@ export default function TitleScreen() {
     >
       {/* Animated star field */}
       <div className="absolute inset-0">
-        {mounted && Array.from({ length: 50 }, (_, i) => (
+        {Array.from({ length: 50 }, (_, i) => (
           <motion.div
             key={`star-${i}`}
             className="absolute rounded-full"
@@ -170,12 +169,12 @@ export default function TitleScreen() {
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: 'radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.5) 100%)' }} />
 
-      {/* Content */}
+      {/* Content - NO initial={{ opacity: 0 }} to prevent hydration flash */}
       <div className="relative z-10 text-center">
         {/* Gem row */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.5 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ scale: 0.8 }}
+          animate={{ scale: 1 }}
           transition={{ type: 'spring', stiffness: 100, damping: 12 }}
           className="mb-6"
         >
@@ -189,9 +188,8 @@ export default function TitleScreen() {
                   border: '2px solid rgba(255,255,255,0.3)',
                   boxShadow: `0 4px 15px ${candy.color}44, 0 0 20px ${candy.color}22`,
                 }}
-                initial={{ y: -60, opacity: 0, rotate: -20 }}
-                animate={{ y: 0, opacity: 1, rotate: 0 }}
-                transition={{ delay: 0.1 * i, type: 'spring' }}
+                animate={{ y: [0, -4, 0] }}
+                transition={{ delay: i * 0.15, duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
               >
                 <div className="w-full h-full flex items-center justify-center text-white text-lg sm:text-xl font-bold drop-shadow">
                   {candy.emoji}
@@ -204,9 +202,7 @@ export default function TitleScreen() {
         {/* Title - NEON EDGY */}
         <motion.h1
           className="text-5xl sm:text-7xl font-black mb-2"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          animate={{ opacity: 1 }}
           style={{
             filter: 'drop-shadow(0 0 30px rgba(0,229,255,0.5)) drop-shadow(0 0 60px rgba(224,64,251,0.3))',
           }}
@@ -216,33 +212,20 @@ export default function TitleScreen() {
           </span>
         </motion.h1>
 
-        <motion.div
-          className="text-base sm:text-lg font-black mb-2"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-        >
+        <div className="text-base sm:text-lg font-black mb-2">
           <span className="bg-gradient-to-r from-cyan-400 via-red-400 to-amber-400 bg-clip-text text-transparent">
             ⚡ Match · Chain · Dominate 🔥
           </span>
-        </motion.div>
+        </div>
 
-        <motion.p
-          className="text-cyan-300/50 text-sm font-bold mb-8"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-        >
+        <p className="text-cyan-300/50 text-sm font-bold mb-8">
           100 Levels · 10 Realms · Infinite Power!
-        </motion.p>
+        </p>
 
         {/* Stats */}
         {totalStars > 0 && (
-          <motion.div
+          <div
             className="flex items-center justify-center gap-3 mb-4 text-sm flex-wrap"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.6 }}
           >
             <div className="flex items-center gap-1.5 bg-white/5 backdrop-blur-sm px-3 py-1.5 rounded-full border border-cyan-500/20">
               <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
@@ -255,12 +238,12 @@ export default function TitleScreen() {
               <Coins className="w-3.5 h-3.5 text-yellow-400" />
               <span className="font-bold text-yellow-300">{coins}</span>
             </div>
-          </motion.div>
+          </div>
         )}
 
         {/* Quick nav: Aquarium + Shop */}
         {totalStars > 0 && (
-          <motion.div className="flex items-center justify-center gap-3 mb-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.65 }}>
+          <div className="flex items-center justify-center gap-3 mb-5">
             <motion.button
               onClick={goToAquarium}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-cyan-300"
@@ -279,16 +262,11 @@ export default function TitleScreen() {
             >
               <ShoppingBag className="w-3.5 h-3.5" />Shop
             </motion.button>
-          </motion.div>
+          </div>
         )}
 
         {/* Play button + Music toggle */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7 }}
-          className="flex flex-col items-center gap-3"
-        >
+        <div className="flex flex-col items-center gap-3">
           <motion.button
             onClick={handlePlay}
             className="px-12 py-4 rounded-3xl font-black text-xl text-white flex items-center gap-3 shadow-xl transition-all"
@@ -298,6 +276,12 @@ export default function TitleScreen() {
             }}
             whileHover={{ scale: 1.07, boxShadow: '0 8px 40px rgba(0,229,255,0.4), 0 0 80px rgba(170,0,255,0.3)' }}
             whileTap={{ scale: 0.95 }}
+            animate={{ boxShadow: [
+              '0 6px 30px rgba(0,229,255,0.3), 0 0 60px rgba(170,0,255,0.2), 0 2px 10px rgba(255,61,127,0.2)',
+              '0 8px 40px rgba(0,229,255,0.5), 0 0 80px rgba(170,0,255,0.3), 0 4px 15px rgba(255,61,127,0.3)',
+              '0 6px 30px rgba(0,229,255,0.3), 0 0 60px rgba(170,0,255,0.2), 0 2px 10px rgba(255,61,127,0.2)',
+            ] }}
+            transition={{ duration: 2, repeat: Infinity }}
           >
             <Zap className="w-6 h-6 fill-white" />
             PLAY!
@@ -307,9 +291,7 @@ export default function TitleScreen() {
           <motion.button
             onClick={toggleMusic}
             className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 backdrop-blur-sm border border-cyan-500/15 text-white/40 hover:text-white/70 transition-colors text-xs"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.9 }}
+            whileTap={{ scale: 0.95 }}
           >
             {musicEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
             {musicEnabled ? 'Music ON' : 'Music OFF'}
@@ -318,21 +300,17 @@ export default function TitleScreen() {
           {totalStars === 0 && (
             <motion.p
               className="text-sm text-cyan-300/40 mt-2 font-bold"
-              initial={{ opacity: 0 }}
               animate={{ opacity: [0.3, 1, 0.3] }}
               transition={{ duration: 2, repeat: Infinity }}
             >
               ⚡ Swipe or tap to swap gems! 🔥
             </motion.p>
           )}
-        </motion.div>
+        </div>
 
         {/* Season previews - COMPACT GRID */}
-        <motion.div
+        <div
           className="mt-10 grid grid-cols-5 gap-2 max-w-sm mx-auto"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1 }}
         >
           {CHAPTERS.slice(0, 5).map((ch) => (
             <div
@@ -347,12 +325,9 @@ export default function TitleScreen() {
               <div className="text-[7px] font-black uppercase tracking-wider" style={{ color: `${ch.colors.accent}88` }}>{ch.name.split(' ')[0]}</div>
             </div>
           ))}
-        </motion.div>
-        <motion.div
+        </div>
+        <div
           className="mt-2 grid grid-cols-5 gap-2 max-w-sm mx-auto"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.1 }}
         >
           {CHAPTERS.slice(5).map((ch) => (
             <div
@@ -367,7 +342,7 @@ export default function TitleScreen() {
               <div className="text-[7px] font-black uppercase tracking-wider" style={{ color: `${ch.colors.accent}88` }}>{ch.name.split(' ')[0]}</div>
             </div>
           ))}
-        </motion.div>
+        </div>
       </div>
     </div>
   );
