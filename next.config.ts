@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
     ".space-z.ai",
     ".z.ai",
     "localhost",
+    "space-z.ai",
+    "z.ai",
+    "preview-chat-aedbe910-eaa2-41a9-ac1f-58da4d92303e.space-z.ai",
   ],
 };
 
