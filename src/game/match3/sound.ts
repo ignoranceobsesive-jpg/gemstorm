@@ -77,7 +77,6 @@ export function playMatch(comboLevel: number = 1) {
 export function playBomb() {
   const ctx = getCtx();
   const gain = getSfxGain();
-  // Explosion noise
   const bufferSize = ctx.sampleRate * 0.4;
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -94,7 +93,6 @@ export function playBomb() {
   filter.frequency.value = 800;
   source.connect(filter).connect(g).connect(gain);
   source.start(ctx.currentTime);
-  // Bass thud
   const osc = ctx.createOscillator();
   const g2 = ctx.createGain();
   osc.type = 'sine';
@@ -110,7 +108,6 @@ export function playBomb() {
 export function playLightning() {
   const ctx = getCtx();
   const gain = getSfxGain();
-  // Rapid ascending tones
   for (let i = 0; i < 6; i++) {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -127,7 +124,6 @@ export function playLightning() {
 export function playRainbow() {
   const ctx = getCtx();
   const gain = getSfxGain();
-  // Magical ascending arpeggio
   const notes = [523, 659, 784, 1047, 1319, 1568];
   notes.forEach((freq, i) => {
     const osc = ctx.createOscillator();
@@ -145,7 +141,6 @@ export function playRainbow() {
 export function playCross() {
   const ctx = getCtx();
   const gain = getSfxGain();
-  // X-shaped sonic burst
   const osc1 = ctx.createOscillator();
   const osc2 = ctx.createOscillator();
   const g = ctx.createGain();
@@ -168,7 +163,6 @@ export function playCross() {
 export function playLevelComplete() {
   const ctx = getCtx();
   const gain = getSfxGain();
-  // Victory fanfare
   const melody = [523, 659, 784, 1047, 784, 1047, 1319];
   const durations = [0.12, 0.12, 0.12, 0.2, 0.12, 0.12, 0.4];
   let time = ctx.currentTime;
@@ -189,7 +183,6 @@ export function playLevelComplete() {
 export function playGameOver() {
   const ctx = getCtx();
   const gain = getSfxGain();
-  // Sad descending
   const notes = [440, 370, 311, 261];
   notes.forEach((freq, i) => {
     const osc = ctx.createOscillator();
@@ -265,20 +258,168 @@ export function playCombo(level: number) {
   osc.stop(ctx.currentTime + 0.3);
 }
 
-// ─── Background Music System ────────────────────────────────────────
-// Synthesized ambient music loops - unique per chapter season
+// ─── UNIQUE: Frenzy Mode Sound ──────────────────────────────────────
+export function playFrenzyActivate() {
+  const ctx = getCtx();
+  const gain = getSfxGain();
+  // Rising power-up sound
+  const osc1 = ctx.createOscillator();
+  const g1 = ctx.createGain();
+  osc1.type = 'sawtooth';
+  osc1.frequency.setValueAtTime(200, ctx.currentTime);
+  osc1.frequency.exponentialRampToValueAtTime(2000, ctx.currentTime + 0.5);
+  g1.gain.setValueAtTime(0.2, ctx.currentTime);
+  g1.gain.setValueAtTime(0.25, ctx.currentTime + 0.3);
+  g1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+  osc1.connect(g1).connect(gain);
+  osc1.start(ctx.currentTime);
+  osc1.stop(ctx.currentTime + 0.65);
 
+  // Impact chord
+  const chord = [523, 659, 784, 1047];
+  chord.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.15, ctx.currentTime + 0.4);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4 + 0.4);
+    osc.connect(g).connect(gain);
+    osc.start(ctx.currentTime + 0.4);
+    osc.stop(ctx.currentTime + 0.8);
+  });
+}
+
+// ─── UNIQUE: Boss Hit Sound ─────────────────────────────────────────
+export function playBossHit() {
+  const ctx = getCtx();
+  const gain = getSfxGain();
+  // Impact + metallic ring
+  const bufferSize = ctx.sampleRate * 0.15;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 3);
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.3, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 1000;
+  source.connect(filter).connect(g).connect(gain);
+  source.start(ctx.currentTime);
+
+  // Metallic ring
+  const osc = ctx.createOscillator();
+  const g2 = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = 800;
+  g2.gain.setValueAtTime(0.2, ctx.currentTime);
+  g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+  osc.connect(g2).connect(gain);
+  osc.start(ctx.currentTime);
+  osc.stop(ctx.currentTime + 0.35);
+}
+
+// ─── UNIQUE: Boss Defeat Sound ──────────────────────────────────────
+export function playBossDefeat() {
+  const ctx = getCtx();
+  const gain = getSfxGain();
+  // Epic descending explosion
+  const osc1 = ctx.createOscillator();
+  const g1 = ctx.createGain();
+  osc1.type = 'sawtooth';
+  osc1.frequency.setValueAtTime(1200, ctx.currentTime);
+  osc1.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.8);
+  g1.gain.setValueAtTime(0.3, ctx.currentTime);
+  g1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1);
+  osc1.connect(g1).connect(gain);
+  osc1.start(ctx.currentTime);
+  osc1.stop(ctx.currentTime + 1.05);
+
+  // Victory notes
+  const notes = [523, 659, 784, 1047, 1319];
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.25, ctx.currentTime + 0.3 + i * 0.1);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3 + i * 0.1 + 0.3);
+    osc.connect(g).connect(gain);
+    osc.start(ctx.currentTime + 0.3 + i * 0.1);
+    osc.stop(ctx.currentTime + 0.3 + i * 0.1 + 0.35);
+  });
+}
+
+// ─── UNIQUE: Gem Forge Combo Sound ──────────────────────────────────
+export function playForgeCombo() {
+  const ctx = getCtx();
+  const gain = getSfxGain();
+  // Power building + release
+  for (let i = 0; i < 8; i++) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = i < 4 ? 'sawtooth' : 'square';
+    osc.frequency.value = 200 + i * 200;
+    g.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.05 + 0.15);
+    osc.connect(g).connect(gain);
+    osc.start(ctx.currentTime + i * 0.05);
+    osc.stop(ctx.currentTime + i * 0.05 + 0.2);
+  }
+  // Final boom
+  const bufferSize = ctx.sampleRate * 0.5;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.5);
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.35, ctx.currentTime + 0.35);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.85);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 600;
+  source.connect(filter).connect(g).connect(gain);
+  source.start(ctx.currentTime + 0.35);
+}
+
+// ─── UNIQUE: Power-Up Use Sound ─────────────────────────────────────
+export function playPowerUp() {
+  const ctx = getCtx();
+  const gain = getSfxGain();
+  const notes = [600, 800, 1000, 1200];
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.06);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.06 + 0.15);
+    osc.connect(g).connect(gain);
+    osc.start(ctx.currentTime + i * 0.06);
+    osc.stop(ctx.currentTime + i * 0.06 + 0.2);
+  });
+}
+
+// ─── Background Music System ────────────────────────────────────────
 const MUSIC_SCALES: Record<string, number[]> = {
-  spring:  [261, 294, 330, 349, 392, 440, 494, 523], // C major
-  summer:  [294, 330, 370, 392, 440, 494, 554, 587], // D major bright
-  rainy:   [261, 293, 311, 349, 370, 415, 466, 523], // C minor
-  autumn:  [261, 294, 311, 349, 392, 415, 466, 523], // C dorian
-  winter:  [261, 293, 311, 349, 392, 440, 466, 523], // C harmonic minor
-  neon:    [261, 311, 370, 392, 466, 494, 554, 622], // Synthetic
-  candy:   [294, 330, 370, 440, 494, 554, 587, 659], // Bright pentatonic
-  crystal: [261, 349, 392, 523, 587, 698, 784, 1047], // Crystal overtones
-  mystic:  [220, 247, 261, 330, 370, 392, 440, 494], // A minor mystic
-  cosmic:  [196, 220, 261, 294, 349, 392, 440, 523], // G expansive
+  spring:  [261, 294, 330, 349, 392, 440, 494, 523],
+  summer:  [294, 330, 370, 392, 440, 494, 554, 587],
+  rainy:   [261, 293, 311, 349, 370, 415, 466, 523],
+  autumn:  [261, 294, 311, 349, 392, 415, 466, 523],
+  winter:  [261, 293, 311, 349, 392, 440, 466, 523],
+  neon:    [261, 311, 370, 392, 466, 494, 554, 622],
+  candy:   [294, 330, 370, 440, 494, 554, 587, 659],
+  crystal: [261, 349, 392, 523, 587, 698, 784, 1047],
+  mystic:  [220, 247, 261, 330, 370, 392, 440, 494],
+  cosmic:  [196, 220, 261, 294, 349, 392, 440, 523],
 };
 
 function playMusicNote(freq: number, duration: number, type: OscillatorType = 'sine', volume = 0.08) {
@@ -309,13 +450,11 @@ function generateMusicLoop(season: string) {
   const scale = MUSIC_SCALES[season] || MUSIC_SCALES.spring;
   const tempo = season === 'neon' ? 0.15 : season === 'cosmic' ? 0.4 : 0.25;
 
-  // Melody pattern - pick notes from scale
   const melodyPattern = [];
   for (let i = 0; i < 8; i++) {
     melodyPattern.push(scale[Math.floor(Math.random() * scale.length)]);
   }
 
-  // Bass pattern - root and fifth
   const bassRoot = scale[0];
   const bassFifth = scale[4];
 
@@ -327,35 +466,30 @@ function generateMusicLoop(season: string) {
 
     const beatInMeasure = beat % 8;
 
-    // Melody on beats 0, 2, 4, 6
     if (beatInMeasure % 2 === 0) {
       const note = melodyPattern[noteIndex % melodyPattern.length];
       playMusicNote(note, tempo * 1.8, 'sine', 0.06);
       noteIndex++;
     }
 
-    // Bass on beats 0, 4
     if (beatInMeasure === 0) {
       playBassNote(bassRoot, tempo * 3);
     } else if (beatInMeasure === 4) {
       playBassNote(bassFifth, tempo * 3);
     }
 
-    // Chord on beats 0 (every other measure)
     if (beatInMeasure === 0 && beat % 16 < 8) {
       playMusicChord([scale[0], scale[2], scale[4]], tempo * 4, 0.025);
     } else if (beatInMeasure === 0 && beat % 16 >= 8) {
       playMusicChord([scale[1], scale[3], scale[5]], tempo * 4, 0.025);
     }
 
-    // Ambient pad for neon/cosmic
     if ((season === 'neon' || season === 'cosmic') && beatInMeasure === 0) {
       playMusicNote(scale[Math.floor(Math.random() * 3)] * 2, tempo * 8, 'sawtooth', 0.015);
     }
 
     beat++;
 
-    // Regenerate melody pattern every 32 beats for variety
     if (beat % 32 === 0) {
       for (let i = 0; i < melodyPattern.length; i++) {
         melodyPattern[i] = scale[Math.floor(Math.random() * scale.length)];

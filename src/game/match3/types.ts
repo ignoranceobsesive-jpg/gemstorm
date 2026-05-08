@@ -103,6 +103,8 @@ export interface Cell {
   isNew: boolean;
   isDropping: boolean;
   dropDistance: number;
+  isBossTile: boolean;   // Boss gem tile - damages boss when matched nearby
+  isCorrupted: boolean;  // Void corruption - spreads if not cleared
 }
 
 export interface LevelDef {
@@ -114,6 +116,11 @@ export interface LevelDef {
   description: string;
   emoji: string;
   chapterId: number;
+  isBossLevel: boolean;
+  bossHp: number;
+  bossName: string;
+  bossEmoji: string;
+  hasCorruption: boolean;
 }
 
 // ─── Generate 100 Levels ────────────────────────────────────────────
@@ -155,6 +162,20 @@ const LEVEL_DESCS: string[][] = [
   ['Shift the stars!', 'Net the nebula!', 'Chain comets!', 'Order the orbit!', 'Grid the galaxy!', 'Pop the pulsar!', 'Quest the quasar!', 'Vortex the void!', 'Sync supernova!', 'OVERLORD!'],
 ];
 
+// Boss definitions for every 10th level
+const BOSSES = [
+  { name: 'Thunder Titan', emoji: '👹', hp: 800 },
+  { name: 'Inferno Drake', emoji: '🐉', hp: 1200 },
+  { name: 'Storm Leviathan', emoji: '🐙', hp: 1600 },
+  { name: 'Ember Wendigo', emoji: '🦊', hp: 2000 },
+  { name: 'Frost Colossus', emoji: '🧊', hp: 2500 },
+  { name: 'Neon Overlord', emoji: '🤖', hp: 3000 },
+  { name: 'Candy Warlord', emoji: '💀', hp: 3500 },
+  { name: 'Crystal Hydra', emoji: '🐍', hp: 4000 },
+  { name: 'Void Phantom', emoji: '👻', hp: 4500 },
+  { name: 'Cosmic Devourer', emoji: '🛸', hp: 5000 },
+];
+
 export const LEVELS: LevelDef[] = [];
 for (let ch = 0; ch < 10; ch++) {
   for (let l = 0; l < 10; l++) {
@@ -162,6 +183,8 @@ for (let ch = 0; ch < 10; ch++) {
     const difficulty = Math.floor((id - 1) / 5);
     const baseTarget = 800 + difficulty * 600 + (l * 200);
     const baseMoves = Math.max(8, 25 - Math.floor(id / 7));
+    const isBossLevel = id % 10 === 0;
+    const bossIdx = Math.floor((id - 1) / 10);
     LEVELS.push({
       id,
       name: LEVEL_NAMES[ch][l],
@@ -171,6 +194,11 @@ for (let ch = 0; ch < 10; ch++) {
       description: LEVEL_DESCS[ch][l],
       emoji: LEVEL_EMOJIS[(ch * 10 + l) % LEVEL_EMOJIS.length],
       chapterId: ch + 1,
+      isBossLevel,
+      bossHp: isBossLevel ? BOSSES[bossIdx].hp : 0,
+      bossName: isBossLevel ? BOSSES[bossIdx].name : '',
+      bossEmoji: isBossLevel ? BOSSES[bossIdx].emoji : '',
+      hasCorruption: id >= 25 && id % 3 === 0,
     });
   }
 }
@@ -226,6 +254,80 @@ export const LIGHTNING_BONUS = 150;
 export const CROSS_BONUS = 200;
 export const RAINBOW_BONUS = 300;
 
+// ─── UNIQUE FEATURE: Power-Up System ──────────────────────────────
+export type PowerUpType = 'hammer' | 'shuffle' | 'extraMoves';
+export const POWER_UPS: Record<PowerUpType, { name: string; emoji: string; description: string; cost: number }> = {
+  hammer: { name: 'Storm Hammer', emoji: '🔨', description: 'Destroy any gem on the board', cost: 3 },
+  shuffle: { name: 'Thunder Shuffle', emoji: '🔀', description: 'Reshuffle the entire board', cost: 2 },
+  extraMoves: { name: 'Extra Moves', emoji: '➕', description: 'Add 5 extra moves', cost: 4 },
+};
+
+// ─── UNIQUE FEATURE: Gem Forge Combos ─────────────────────────────
+export type ForgeComboType = 'megaBomb' | 'thunderStorm' | 'chainNova' | 'amplifiedCross' | 'targetedRainbow' | 'annihilate';
+
+export const FORGE_COMBOS: Record<string, { name: string; emoji: string; description: string }> = {
+  'bomb+bomb': { name: 'MEGA BOMB', emoji: '💥', description: 'Massive 5×5 explosion!' },
+  'lightning+lightning': { name: 'THUNDERSTORM', emoji: '⛈️', description: 'Clears 2 rows + 2 columns!' },
+  'bomb+lightning': { name: 'CHAIN NOVA', emoji: '🔥', description: 'Bomb radius + lightning cross!' },
+  'bomb+cross': { name: 'ANNIHILATE', emoji: '💀', description: '5×5 bomb + extended cross!' },
+  'lightning+cross': { name: 'PLASMA FIELD', emoji: '⚡', description: 'Full row + column + cross!' },
+  'cross+cross': { name: 'HYPER CROSS', emoji: '✦', description: 'Double-wide cross pattern!' },
+  'rainbow+any': { name: 'PRISMATIC SURGE', emoji: '🌈', description: 'Clears most common type + special effect!' },
+};
+
+export function getForgeComboKey(s1: SpecialType, s2: SpecialType): string | null {
+  if (s1 === 'none' || s2 === 'none') return null;
+  if (s1 === 'rainbow' || s2 === 'rainbow') return 'rainbow+any';
+  const sorted = [s1, s2].sort().join('+');
+  if (FORGE_COMBOS[sorted]) return sorted;
+  // Try reverse
+  const reverse = [s2, s1].sort().join('+');
+  if (FORGE_COMBOS[reverse]) return reverse;
+  return null;
+}
+
+// ─── UNIQUE FEATURE: Daily Challenge ──────────────────────────────
+export interface DailyChallenge {
+  seed: number;
+  date: string;
+  name: string;
+  emoji: string;
+  modifier: string;
+  modifierDesc: string;
+  targetScore: number;
+  moves: number;
+  reward: number; // power-up coins
+}
+
+export function getDailyChallenge(): DailyChallenge {
+  const today = new Date();
+  const dateStr = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+  const seed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+
+  const modifiers = [
+    { name: 'Frenzy Start', modifier: 'frenzyStart', modifierDesc: 'Frenzy Mode starts active!', emoji: '🔥' },
+    { name: 'Bomb Rain', modifier: 'bombRain', modifierDesc: 'Bombs drop every 3 moves!', emoji: '💣' },
+    { name: 'Triple Score', modifier: 'tripleScore', modifierDesc: 'All scores tripled!', emoji: '⚡' },
+    { name: 'Fewer Types', modifier: 'fewerTypes', modifierDesc: 'Only 4 gem types on board!', emoji: '💎' },
+    { name: 'Shuffle Zone', modifier: 'shuffleZone', modifierDesc: 'Board reshuffles every 5 moves!', emoji: '🔀' },
+  ];
+
+  const modIdx = seed % modifiers.length;
+  const mod = modifiers[modIdx];
+
+  return {
+    seed,
+    date: dateStr,
+    name: `Daily: ${mod.name}`,
+    emoji: mod.emoji,
+    modifier: mod.modifier,
+    modifierDesc: mod.modifierDesc,
+    targetScore: 3000 + (seed % 5) * 500,
+    moves: 20 + (seed % 3) * 3,
+    reward: 2,
+  };
+}
+
 // Helper to get chapter for a level
 export function getChapterForLevel(levelId: number): Chapter {
   const level = LEVELS.find(l => l.id === levelId);
@@ -271,6 +373,18 @@ export const CHARACTER_MESSAGES = {
   ],
   hint: [
     'Strike here! 👆', 'Target locked! 🎯', 'Weak spot! 👉',
+  ],
+  frenzy: [
+    '🔥 FRENZY MODE! 🔥', '⚡ UNLEASH THE STORM! ⚡', '💀 TOTAL CHAOS! 💀',
+  ],
+  bossHit: [
+    'DIRECT HIT! 💥', 'BOSS DAMAGE! ⚡', 'CRITICAL STRIKE! 🔥',
+  ],
+  bossDefeated: [
+    'BOSS ELIMINATED! 🏆', 'DOMINATED! 👑', 'THE BEAST FALLS! 💀',
+  ],
+  forgeCombo: [
+    'GEM FORGE! ⚡', 'MEGA COMBO! 💥', 'FORGED POWER! 🔥',
   ],
 };
 

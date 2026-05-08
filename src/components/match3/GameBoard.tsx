@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/game/match3/store';
-import { GEM_COLORS, BOARD_SIZE, SpecialType, Season, CHAPTERS, getChapterForLevel, getSeasonParticleType, WeatherParticle } from '@/game/match3/types';
+import { GEM_COLORS, BOARD_SIZE, SpecialType, Season, CHAPTERS, getChapterForLevel, getSeasonParticleType, WeatherParticle, getCharacterMessage } from '@/game/match3/types';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const BASE_CELL_SIZE = 56;
@@ -26,7 +26,6 @@ function SeasonBackground({ season }: { season: string }) {
     }));
   });
 
-  // Lightning flash state for rainy season
   const [lightning, setLightning] = useState(false);
 
   useEffect(() => {
@@ -105,100 +104,47 @@ function SeasonBackground({ season }: { season: string }) {
     return null;
   };
 
-  // DRAMATIC season backgrounds - dark, rich, never plain
   const getBackgroundStyle = (): React.CSSProperties => {
     switch (season) {
-      case 'spring':
-        return { background: 'linear-gradient(135deg, #0d1b0e 0%, #0a2010 20%, #153015 40%, #0d250d 60%, #1a3a1a 80%, #0d1b0e 100%)' };
-      case 'summer':
-        return { background: 'linear-gradient(135deg, #1a0a00 0%, #2d1200 20%, #3d1500 40%, #1a0d00 60%, #2d1200 80%, #1a0a00 100%)' };
-      case 'rainy':
-        return { background: 'linear-gradient(135deg, #050a12 0%, #0a1020 20%, #0d1b2a 40%, #0a1422 60%, #0d1b2a 80%, #050a12 100%)' };
-      case 'autumn':
-        return { background: 'linear-gradient(135deg, #1a0d00 0%, #2d1600 20%, #3d1e00 40%, #1a1000 60%, #2d1600 80%, #1a0d00 100%)' };
-      case 'winter':
-        return { background: 'linear-gradient(135deg, #050810 0%, #0a1020 20%, #101828 40%, #0a1222 60%, #101828 80%, #050810 100%)' };
-      case 'neon':
-        return { background: 'linear-gradient(135deg, #0a001a 0%, #0d0025 20%, #150030 40%, #0d0025 60%, #0a001a 80%, #05000d 100%)' };
-      case 'candy':
-        return { background: 'linear-gradient(135deg, #1a000d 0%, #2d001a 20%, #3d0025 40%, #2d001a 60%, #1a000d 80%, #0f0008 100%)' };
-      case 'crystal':
-        return { background: 'linear-gradient(135deg, #001a1a 0%, #002525 20%, #003030 40%, #002525 60%, #001a1a 80%, #000d0d 100%)' };
-      case 'mystic':
-        return { background: 'linear-gradient(135deg, #0d001a 0%, #150025 20%, #1a0030 40%, #150025 60%, #0d001a 80%, #08000f 100%)' };
-      case 'cosmic':
-        return { background: 'linear-gradient(135deg, #020205 0%, #050510 20%, #0a0a20 40%, #050510 60%, #020205 80%, #010108 100%)' };
-      default:
-        return { background: 'linear-gradient(135deg, #0a0a1a, #0d0d25, #0a0a1a)' };
+      case 'spring': return { background: 'linear-gradient(135deg, #0d1b0e 0%, #0a2010 20%, #153015 40%, #0d250d 60%, #1a3a1a 80%, #0d1b0e 100%)' };
+      case 'summer': return { background: 'linear-gradient(135deg, #1a0a00 0%, #2d1200 20%, #3d1500 40%, #1a0d00 60%, #2d1200 80%, #1a0a00 100%)' };
+      case 'rainy': return { background: 'linear-gradient(135deg, #050a12 0%, #0a1020 20%, #0d1b2a 40%, #0a1422 60%, #0d1b2a 80%, #050a12 100%)' };
+      case 'autumn': return { background: 'linear-gradient(135deg, #1a0d00 0%, #2d1600 20%, #3d1e00 40%, #1a1000 60%, #2d1600 80%, #1a0d00 100%)' };
+      case 'winter': return { background: 'linear-gradient(135deg, #050810 0%, #0a1020 20%, #101828 40%, #0a1222 60%, #101828 80%, #050810 100%)' };
+      case 'neon': return { background: 'linear-gradient(135deg, #0a001a 0%, #0d0025 20%, #150030 40%, #0d0025 60%, #0a001a 80%, #05000d 100%)' };
+      case 'candy': return { background: 'linear-gradient(135deg, #1a000d 0%, #2d001a 20%, #3d0025 40%, #2d001a 60%, #1a000d 80%, #0f0008 100%)' };
+      case 'crystal': return { background: 'linear-gradient(135deg, #001a1a 0%, #002525 20%, #003030 40%, #002525 60%, #001a1a 80%, #000d0d 100%)' };
+      case 'mystic': return { background: 'linear-gradient(135deg, #0d001a 0%, #150025 20%, #1a0030 40%, #150025 60%, #0d001a 80%, #08000f 100%)' };
+      case 'cosmic': return { background: 'linear-gradient(135deg, #020205 0%, #050510 20%, #0a0a20 40%, #050510 60%, #020205 80%, #010108 100%)' };
+      default: return { background: 'linear-gradient(135deg, #0a0a1a, #0d0d25, #0a0a1a)' };
     }
   };
 
   return (
     <div className="absolute inset-0 overflow-hidden" style={getBackgroundStyle()}>
-      {/* Lightning flash overlay */}
-      {lightning && (
-        <div className="absolute inset-0 bg-white/15 z-10 pointer-events-none transition-opacity" />
-      )}
-
-      {/* Dramatic ambient glow orbs */}
-      <div className="absolute top-[5%] left-[10%] w-60 h-60 rounded-full blur-3xl opacity-15"
-        style={{ background: chapter.colors.accent }} />
-      <div className="absolute bottom-[10%] right-[5%] w-72 h-72 rounded-full blur-3xl opacity-10"
-        style={{ background: chapter.colors.particle }} />
-      <div className="absolute top-[50%] left-[60%] w-40 h-40 rounded-full blur-2xl opacity-8"
-        style={{ background: chapter.colors.accent }} />
-      <div className="absolute top-[30%] right-[30%] w-32 h-32 rounded-full blur-3xl opacity-5"
-        style={{ background: chapter.colors.particle }} />
-
-      {/* Animated scan line */}
-      <motion.div
-        className="absolute left-0 w-full h-px opacity-10 pointer-events-none"
-        style={{ background: `linear-gradient(90deg, transparent, ${chapter.colors.accent}, transparent)` }}
-        animate={{ top: ['0%', '100%'] }}
-        transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
-      />
-
-      {/* Season particles */}
+      {lightning && <div className="absolute inset-0 bg-white/15 z-10 pointer-events-none transition-opacity" />}
+      <div className="absolute top-[5%] left-[10%] w-60 h-60 rounded-full blur-3xl opacity-15" style={{ background: chapter.colors.accent }} />
+      <div className="absolute bottom-[10%] right-[5%] w-72 h-72 rounded-full blur-3xl opacity-10" style={{ background: chapter.colors.particle }} />
+      <div className="absolute top-[50%] left-[60%] w-40 h-40 rounded-full blur-2xl opacity-8" style={{ background: chapter.colors.accent }} />
+      <motion.div className="absolute left-0 w-full h-px opacity-10 pointer-events-none" style={{ background: `linear-gradient(90deg, transparent, ${chapter.colors.accent}, transparent)` }} animate={{ top: ['0%', '100%'] }} transition={{ duration: 8, repeat: Infinity, ease: 'linear' }} />
       {particles.map(p => {
         const content = getParticleContent(p);
-        return content ? (
-          <div key={p.id} style={getParticleStyle(p)}>{content}</div>
-        ) : (
-          <div key={p.id} style={getParticleStyle(p)} />
-        );
+        return content ? <div key={p.id} style={getParticleStyle(p)}>{content}</div> : <div key={p.id} style={getParticleStyle(p)} />;
       })}
-
-      {/* Vignette effect */}
-      <div className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.4) 100%)' }} />
+      <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.4) 100%)' }} />
     </div>
   );
 }
 
 // ─── Premium Candy Gem ────────────────────────────────────────────
 function Gem({
-  type,
-  special,
-  isSelected,
-  isMatched,
-  isHint,
-  isDropping,
-  dropDistance,
-  onClick,
-  cellSize,
+  type, special, isSelected, isMatched, isHint, isDropping, dropDistance, onClick, cellSize, isBossTile, isCorrupted,
 }: {
-  type: number | null;
-  special: SpecialType;
-  isSelected: boolean;
-  isMatched: boolean;
-  isHint: boolean;
-  isDropping: boolean;
-  dropDistance: number;
-  onClick: () => void;
-  cellSize: number;
+  type: number | null; special: SpecialType; isSelected: boolean; isMatched: boolean; isHint: boolean;
+  isDropping: boolean; dropDistance: number; onClick: () => void; cellSize: number;
+  isBossTile: boolean; isCorrupted: boolean;
 }) {
   if (type === null) return null;
-
   const candy = GEM_COLORS[type];
   const candyEmoji = candy.emoji;
 
@@ -215,78 +161,42 @@ function Gem({
         rotate: isMatched ? [0, 20, -20, 0] : 0,
       }}
       exit={{ scale: 0, opacity: 0, rotate: 180 }}
-      transition={{
-        type: 'spring',
-        stiffness: 400,
-        damping: 22,
-        layout: { duration: 0.15 },
-      }}
+      transition={{ type: 'spring', stiffness: 400, damping: 22, layout: { duration: 0.15 } }}
       whileHover={{ scale: 1.08, y: -1 }}
       whileTap={{ scale: 0.88 }}
     >
       {isSelected && (
-        <motion.div
-          className="absolute -inset-1.5 rounded-2xl"
-          style={{
-            background: `${candy.color}33`,
-            boxShadow: `0 0 20px ${candy.color}66, 0 0 40px ${candy.color}33`,
-          }}
-          animate={{ opacity: [0.5, 1, 0.5] }}
-          transition={{ duration: 0.8, repeat: Infinity }}
-        />
+        <motion.div className="absolute -inset-1.5 rounded-2xl" style={{ background: `${candy.color}33`, boxShadow: `0 0 20px ${candy.color}66, 0 0 40px ${candy.color}33` }} animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 0.8, repeat: Infinity }} />
       )}
       {isHint && !isSelected && (
-        <motion.div
-          className="absolute -inset-1 rounded-2xl"
-          style={{
-            background: `${candy.color}22`,
-            boxShadow: `0 0 12px ${candy.color}44`,
-          }}
-          animate={{ opacity: [0, 0.8, 0] }}
-          transition={{ duration: 1, repeat: Infinity }}
-        />
+        <motion.div className="absolute -inset-1 rounded-2xl" style={{ background: `${candy.color}22`, boxShadow: `0 0 12px ${candy.color}44` }} animate={{ opacity: [0, 0.8, 0] }} transition={{ duration: 1, repeat: Infinity }} />
       )}
 
-      <div
-        className="absolute inset-0 rounded-2xl overflow-hidden"
-        style={{
-          background: `linear-gradient(145deg, ${candy.color}, ${candy.glow})`,
-          boxShadow: isSelected
-            ? `0 0 0 3px white, 0 0 25px ${candy.color}55, 0 6px 20px rgba(0,0,0,0.3)`
-            : `0 4px 12px ${candy.color}44, 0 2px 4px rgba(0,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -2px 4px rgba(0,0,0,0.15)`,
-          border: isSelected
-            ? '3px solid white'
-            : `2px solid rgba(255,255,255,0.4)`,
-        }}
-      >
-        <div
-          className="absolute inset-x-[8%] top-[6%] h-[38%] rounded-full"
-          style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.08))' }}
-        />
-        <div
-          className="absolute inset-x-0 bottom-0 h-[25%]"
-          style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.15), transparent)' }}
-        />
-        <div
-          className="absolute inset-0 flex items-center justify-center"
-          style={{ fontSize: cellSize * 0.52, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.3))', lineHeight: 1 }}
-        >
-          {candyEmoji}
-        </div>
-        <div
-          className="absolute bg-white rounded-full"
-          style={{ width: cellSize * 0.1, height: cellSize * 0.1, top: cellSize * 0.1, left: cellSize * 0.13, opacity: 0.75, boxShadow: '0 0 4px rgba(255,255,255,0.9)' }}
-        />
-        <div
-          className="absolute bg-white rounded-full"
-          style={{ width: cellSize * 0.06, height: cellSize * 0.06, top: cellSize * 0.2, left: cellSize * 0.26, opacity: 0.55 }}
-        />
+      {/* ─── UNIQUE: Boss Tile overlay ──────────────────────── */}
+      {isBossTile && !isMatched && (
+        <motion.div className="absolute -inset-1 rounded-2xl z-20" style={{ border: '2px solid #ff1744', boxShadow: '0 0 12px rgba(255,23,68,0.5), inset 0 0 8px rgba(255,23,68,0.2)' }} animate={{ borderColor: ['rgba(255,23,68,0.8)', 'rgba(255,23,68,0.3)', 'rgba(255,23,68,0.8)'] }} transition={{ duration: 1.5, repeat: Infinity }}>
+          <div className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-red-600 flex items-center justify-center text-[8px] shadow-lg">👹</div>
+        </motion.div>
+      )}
 
-        {special !== 'none' && (
-          <div className="absolute inset-0 flex items-center justify-center z-10">
-            <SpecialBadge special={special} cellSize={cellSize} />
-          </div>
-        )}
+      {/* ─── UNIQUE: Corruption overlay ─────────────────────── */}
+      {isCorrupted && !isMatched && (
+        <motion.div className="absolute inset-0 rounded-2xl z-20 pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(100,0,200,0.3), rgba(50,0,100,0.5))', border: '1px solid rgba(150,0,255,0.4)' }} animate={{ opacity: [0.5, 0.8, 0.5] }} transition={{ duration: 2, repeat: Infinity }}>
+          <div className="absolute inset-0 flex items-center justify-center text-[10px]">🌑</div>
+        </motion.div>
+      )}
+
+      <div className="absolute inset-0 rounded-2xl overflow-hidden" style={{
+        background: `linear-gradient(145deg, ${candy.color}, ${candy.glow})`,
+        boxShadow: isSelected ? `0 0 0 3px white, 0 0 25px ${candy.color}55, 0 6px 20px rgba(0,0,0,0.3)` : `0 4px 12px ${candy.color}44, 0 2px 4px rgba(0,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -2px 4px rgba(0,0,0,0.15)`,
+        border: isSelected ? '3px solid white' : '2px solid rgba(255,255,255,0.4)',
+      }}>
+        <div className="absolute inset-x-[8%] top-[6%] h-[38%] rounded-full" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.08))' }} />
+        <div className="absolute inset-x-0 bottom-0 h-[25%]" style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.15), transparent)' }} />
+        <div className="absolute inset-0 flex items-center justify-center" style={{ fontSize: cellSize * 0.52, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.3))', lineHeight: 1 }}>{candyEmoji}</div>
+        <div className="absolute bg-white rounded-full" style={{ width: cellSize * 0.1, height: cellSize * 0.1, top: cellSize * 0.1, left: cellSize * 0.13, opacity: 0.75, boxShadow: '0 0 4px rgba(255,255,255,0.9)' }} />
+        <div className="absolute bg-white rounded-full" style={{ width: cellSize * 0.06, height: cellSize * 0.06, top: cellSize * 0.2, left: cellSize * 0.26, opacity: 0.55 }} />
+        {special !== 'none' && <div className="absolute inset-0 flex items-center justify-center z-10"><SpecialBadge special={special} cellSize={cellSize} /></div>}
       </div>
     </motion.button>
   );
@@ -296,56 +206,11 @@ function Gem({
 function SpecialBadge({ special, cellSize }: { special: SpecialType; cellSize: number }) {
   const size = cellSize * 0.35;
   switch (special) {
-    case 'bomb':
-      return (
-        <motion.div
-          className="rounded-full bg-black/80 flex items-center justify-center shadow-lg"
-          style={{ width: size, height: size, border: '2px solid #ff6b00' }}
-          animate={{ scale: [1, 1.2, 1], boxShadow: ['0 0 8px #ff6b00', '0 0 20px #ff6b00', '0 0 8px #ff6b00'] }}
-          transition={{ duration: 0.5, repeat: Infinity }}
-        >
-          <span style={{ fontSize: size * 0.6 }}>💣</span>
-        </motion.div>
-      );
-    case 'lightning':
-      return (
-        <motion.div
-          className="rounded-full bg-black/80 flex items-center justify-center shadow-lg"
-          style={{ width: size, height: size, border: '2px solid #ffd600' }}
-          animate={{ rotate: [0, -12, 12, 0] }}
-          transition={{ duration: 0.35, repeat: Infinity }}
-        >
-          <span style={{ fontSize: size * 0.55 }}>⚡</span>
-        </motion.div>
-      );
-    case 'rainbow':
-      return (
-        <motion.div
-          className="rounded-full shadow-lg"
-          style={{
-            width: size,
-            height: size,
-            background: 'conic-gradient(#ff3d7f, #ffd600, #00e676, #00b0ff, #aa00ff, #ff3d7f)',
-            border: '2px solid white',
-            boxShadow: '0 0 20px rgba(255,200,255,0.6)',
-          }}
-          animate={{ rotate: 360 }}
-          transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-        />
-      );
-    case 'cross':
-      return (
-        <motion.div
-          className="rounded-full bg-black/80 flex items-center justify-center shadow-lg font-black"
-          style={{ width: size, height: size, border: '2px solid #aa00ff', fontSize: size * 0.5 }}
-          animate={{ scale: [1, 1.25, 1], boxShadow: ['0 0 8px #aa00ff', '0 0 20px #aa00ff', '0 0 8px #aa00ff'] }}
-          transition={{ duration: 0.4, repeat: Infinity }}
-        >
-          <span style={{ color: '#d500f9' }}>✦</span>
-        </motion.div>
-      );
-    default:
-      return null;
+    case 'bomb': return <motion.div className="rounded-full bg-black/80 flex items-center justify-center shadow-lg" style={{ width: size, height: size, border: '2px solid #ff6b00' }} animate={{ scale: [1, 1.2, 1], boxShadow: ['0 0 8px #ff6b00', '0 0 20px #ff6b00', '0 0 8px #ff6b00'] }} transition={{ duration: 0.5, repeat: Infinity }}><span style={{ fontSize: size * 0.6 }}>💣</span></motion.div>;
+    case 'lightning': return <motion.div className="rounded-full bg-black/80 flex items-center justify-center shadow-lg" style={{ width: size, height: size, border: '2px solid #ffd600' }} animate={{ rotate: [0, -12, 12, 0] }} transition={{ duration: 0.35, repeat: Infinity }}><span style={{ fontSize: size * 0.55 }}>⚡</span></motion.div>;
+    case 'rainbow': return <motion.div className="rounded-full shadow-lg" style={{ width: size, height: size, background: 'conic-gradient(#ff3d7f, #ffd600, #00e676, #00b0ff, #aa00ff, #ff3d7f)', border: '2px solid white', boxShadow: '0 0 20px rgba(255,200,255,0.6)' }} animate={{ rotate: 360 }} transition={{ duration: 2, repeat: Infinity, ease: 'linear' }} />;
+    case 'cross': return <motion.div className="rounded-full bg-black/80 flex items-center justify-center shadow-lg font-black" style={{ width: size, height: size, border: '2px solid #aa00ff', fontSize: size * 0.5 }} animate={{ scale: [1, 1.25, 1], boxShadow: ['0 0 8px #aa00ff', '0 0 20px #aa00ff', '0 0 8px #aa00ff'] }} transition={{ duration: 0.4, repeat: Infinity }}><span style={{ color: '#d500f9' }}>✦</span></motion.div>;
+    default: return null;
   }
 }
 
@@ -353,34 +218,12 @@ function SpecialBadge({ special, cellSize }: { special: SpecialType; cellSize: n
 function ScorePopup({ popup, cellSize }: { popup: { value: number; combo: number; x: number; y: number }; cellSize: number }) {
   const chapter = getChapterForLevel(useGameStore.getState().level);
   return (
-    <motion.div
-      className="absolute pointer-events-none z-20 text-center"
-      initial={{ opacity: 1, y: 0, scale: 0.3 }}
-      animate={{ opacity: 0, y: -90, scale: 1.5 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 1.2, ease: 'easeOut' }}
-      style={{
-        left: popup.x * (cellSize + GAP) + cellSize / 2,
-        top: popup.y * (cellSize + GAP),
-      }}
-    >
-      <div
-        className={`inline-block font-black text-xl whitespace-nowrap px-4 py-1.5 rounded-2xl shadow-xl ${
-          popup.combo >= 3 ? 'text-white' :
-          popup.combo >= 2 ? 'text-white' :
-          'text-white'
-        }`}
-        style={{
-          background: popup.combo >= 3
-            ? 'linear-gradient(135deg, #ff9100, #ff6d00)'
-            : popup.combo >= 2
-            ? 'linear-gradient(135deg, #ff3d7f, #ff0844)'
-            : `${chapter.colors.accent}dd`,
-          boxShadow: `0 4px 15px ${chapter.colors.accent}44`,
-        }}
-      >
-        +{popup.value}
-        {popup.combo >= 2 && <span className="ml-1">×{popup.combo}</span>}
+    <motion.div className="absolute pointer-events-none z-20 text-center" initial={{ opacity: 1, y: 0, scale: 0.3 }} animate={{ opacity: 0, y: -90, scale: 1.5 }} exit={{ opacity: 0 }} transition={{ duration: 1.2, ease: 'easeOut' }} style={{ left: popup.x * (cellSize + GAP) + cellSize / 2, top: popup.y * (cellSize + GAP) }}>
+      <div className="inline-block font-black text-xl whitespace-nowrap px-4 py-1.5 rounded-2xl shadow-xl text-white" style={{
+        background: popup.combo >= 5 ? 'linear-gradient(135deg, #ffd600, #ff6d00)' : popup.combo >= 3 ? 'linear-gradient(135deg, #ff9100, #ff6d00)' : popup.combo >= 2 ? 'linear-gradient(135deg, #ff3d7f, #ff0844)' : `${chapter.colors.accent}dd`,
+        boxShadow: `0 4px 15px ${chapter.colors.accent}44`,
+      }}>
+        +{popup.value}{popup.combo >= 2 && <span className="ml-1">×{popup.combo}</span>}
       </div>
     </motion.div>
   );
@@ -390,7 +233,6 @@ function ScorePopup({ popup, cellSize }: { popup: { value: number; combo: number
 function ParticleLayer({ cellSize }: { cellSize: number }) {
   const particles = useGameStore(s => s.particles);
   const updateParticles = useGameStore(s => s.updateParticles);
-
   useEffect(() => {
     const interval = setInterval(updateParticles, 30);
     return () => clearInterval(interval);
@@ -399,20 +241,7 @@ function ParticleLayer({ cellSize }: { cellSize: number }) {
   return (
     <div className="absolute inset-0 pointer-events-none z-10 overflow-hidden">
       {particles.map(p => (
-        <div
-          key={p.id}
-          className="absolute rounded-full"
-          style={{
-            left: p.x * (cellSize + GAP) + cellSize / 2,
-            top: p.y * (cellSize + GAP) + cellSize / 2,
-            width: p.size,
-            height: p.size,
-            backgroundColor: p.color,
-            opacity: p.life,
-            boxShadow: `0 0 ${p.size * 3}px ${p.color}`,
-            transform: 'translate(-50%, -50%)',
-          }}
-        />
+        <div key={p.id} className="absolute rounded-full" style={{ left: p.x * (cellSize + GAP) + cellSize / 2, top: p.y * (cellSize + GAP) + cellSize / 2, width: p.size, height: p.size, backgroundColor: p.color, opacity: p.life, boxShadow: `0 0 ${p.size * 3}px ${p.color}`, transform: 'translate(-50%, -50%)' }} />
       ))}
     </div>
   );
@@ -435,34 +264,66 @@ function CharacterBubble() {
   return (
     <AnimatePresence>
       {characterMessage && (
-        <motion.div
-          className="absolute -top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
-          initial={{ opacity: 0, y: 10, scale: 0.8 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -10, scale: 0.8 }}
-        >
-          <div
-            className="relative rounded-2xl px-5 py-2.5 shadow-xl"
-            style={{
-              background: `linear-gradient(135deg, ${chapter.colors.bg2}f0, ${chapter.colors.bg1}f0)`,
-              border: `2px solid ${chapter.colors.accent}66`,
-              boxShadow: `0 4px 20px ${chapter.colors.accent}33`,
-            }}
-          >
-            <div
-              className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 border-b-2 border-r-2 transform rotate-45"
-              style={{
-                background: chapter.colors.bg2,
-                borderColor: `${chapter.colors.accent}66`,
-              }}
-            />
+        <motion.div className="absolute -top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none" initial={{ opacity: 0, y: 10, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.8 }}>
+          <div className="relative rounded-2xl px-5 py-2.5 shadow-xl" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg2}f0, ${chapter.colors.bg1}f0)`, border: `2px solid ${chapter.colors.accent}66`, boxShadow: `0 4px 20px ${chapter.colors.accent}33` }}>
+            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 border-b-2 border-r-2 transform rotate-45" style={{ background: chapter.colors.bg2, borderColor: `${chapter.colors.accent}66` }} />
             <div className="flex items-center gap-2">
               <span className="text-xl">⚡</span>
-              <span className="text-sm font-black whitespace-nowrap" style={{ color: chapter.colors.accent, textShadow: `0 0 10px ${chapter.colors.accent}44` }}>
-                {characterMessage}
-              </span>
+              <span className="text-sm font-black whitespace-nowrap" style={{ color: chapter.colors.accent, textShadow: `0 0 10px ${chapter.colors.accent}44` }}>{characterMessage}</span>
             </div>
           </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ─── UNIQUE: Frenzy Mode Overlay ──────────────────────────────────
+function FrenzyOverlay({ cellSize, gridSize }: { cellSize: number; gridSize: number }) {
+  const frenzyMode = useGameStore(s => s.frenzyMode);
+  const frenzyTimer = useGameStore(s => s.frenzyTimer);
+  const level = useGameStore(s => s.level);
+  const chapter = getChapterForLevel(level);
+
+  return (
+    <AnimatePresence>
+      {frenzyMode && (
+        <motion.div className="absolute inset-0 pointer-events-none z-30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          {/* Border glow */}
+          <div className="absolute inset-0 rounded-3xl" style={{ boxShadow: `inset 0 0 30px rgba(255,145,0,0.4), inset 0 0 60px rgba(255,23,68,0.2)` }} />
+          {/* Pulsing edge */}
+          <motion.div className="absolute inset-0 rounded-3xl border-2" style={{ borderColor: 'rgba(255,145,0,0.6)' }} animate={{ borderColor: ['rgba(255,145,0,0.6)', 'rgba(255,23,68,0.6)', 'rgba(255,145,0,0.6)'] }} transition={{ duration: 0.5, repeat: Infinity }} />
+          {/* Frenzy timer */}
+          <motion.div className="absolute -top-14 left-1/2 -translate-x-1/2 z-40" initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }}>
+            <div className="flex items-center gap-2 px-5 py-2 rounded-full shadow-xl" style={{ background: 'linear-gradient(135deg, rgba(255,145,0,0.9), rgba(255,23,68,0.9))', border: '2px solid rgba(255,255,255,0.3)', boxShadow: '0 0 30px rgba(255,145,0,0.5)' }}>
+              <span className="text-lg">🔥</span>
+              <span className="font-black text-white text-sm tracking-wider">FRENZY ×3</span>
+              <span className="font-black text-white text-lg">{frenzyTimer}s</span>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ─── UNIQUE: Forge Combo Display ──────────────────────────────────
+function ForgeComboDisplay() {
+  const forgeComboDisplay = useGameStore(s => s.forgeComboDisplay);
+  const level = useGameStore(s => s.level);
+  const chapter = getChapterForLevel(level);
+
+  return (
+    <AnimatePresence>
+      {forgeComboDisplay && (
+        <motion.div className="absolute inset-0 flex items-center justify-center pointer-events-none z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <motion.div className="px-8 py-5 rounded-3xl shadow-2xl" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg1}f5, ${chapter.colors.bg2}f5)`, border: `3px solid ${chapter.colors.accent}88`, boxShadow: `0 0 60px ${chapter.colors.accent}44` }} initial={{ scale: 0.3, rotate: -10 }} animate={{ scale: [0.3, 1.2, 1], rotate: [0, 5, 0] }} transition={{ duration: 0.5 }}>
+            <div className="text-center">
+              <div className="text-3xl mb-1">⚡</div>
+              <div className="font-black text-lg tracking-wider" style={{ color: chapter.colors.accent, textShadow: `0 0 20px ${chapter.colors.accent}66` }}>GEM FORGE!</div>
+              <div className="font-black text-xl text-white mt-1">{forgeComboDisplay}</div>
+            </div>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
@@ -483,10 +344,11 @@ export default function GameBoard() {
   const swapCells = useGameStore(s => s.swapCells);
   const clearPopups = useGameStore(s => s.clearPopups);
   const shuffleNotification = useGameStore(s => s.shuffleNotification);
+  const hammerTarget = useGameStore(s => s.hammerTarget);
+  const frenzyMode = useGameStore(s => s.frenzyMode);
   const containerRef = useRef<HTMLDivElement>(null);
   const [cellSize, setCellSize] = useState(BASE_CELL_SIZE);
 
-  // Swipe state
   const touchStartRef = useRef<{ x: number; y: number; index: number } | null>(null);
 
   useEffect(() => {
@@ -518,20 +380,15 @@ export default function GameBoard() {
     selectCell(index);
   }, [selectCell]);
 
-  // ─── Swipe Handlers ────────────────────────────────────────────
   const getCellIndexFromPos = useCallback((clientX: number, clientY: number): number | null => {
     if (!containerRef.current) return null;
-    const rect = containerRef.current.getBoundingClientRect();
     const gridEl = containerRef.current.querySelector('[data-grid]') as HTMLElement;
     if (!gridEl) return null;
     const gridRect = gridEl.getBoundingClientRect();
-
     const x = clientX - gridRect.left;
     const y = clientY - gridRect.top;
-
     const col = Math.floor(x / (cellSize + GAP));
     const row = Math.floor(y / (cellSize + GAP));
-
     if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return null;
     return row * BOARD_SIZE + col;
   }, [cellSize]);
@@ -561,17 +418,13 @@ export default function GameBoard() {
     let toIndex: number;
 
     if (Math.abs(dx) > Math.abs(dy)) {
-      if (dx > 0 && fromCol < BOARD_SIZE - 1) {
-        toIndex = fromRow * BOARD_SIZE + (fromCol + 1);
-      } else if (dx < 0 && fromCol > 0) {
-        toIndex = fromRow * BOARD_SIZE + (fromCol - 1);
-      } else return;
+      if (dx > 0 && fromCol < BOARD_SIZE - 1) toIndex = fromRow * BOARD_SIZE + (fromCol + 1);
+      else if (dx < 0 && fromCol > 0) toIndex = fromRow * BOARD_SIZE + (fromCol - 1);
+      else return;
     } else {
-      if (dy > 0 && fromRow < BOARD_SIZE - 1) {
-        toIndex = (fromRow + 1) * BOARD_SIZE + fromCol;
-      } else if (dy < 0 && fromRow > 0) {
-        toIndex = (fromRow - 1) * BOARD_SIZE + fromCol;
-      } else return;
+      if (dy > 0 && fromRow < BOARD_SIZE - 1) toIndex = (fromRow + 1) * BOARD_SIZE + fromCol;
+      else if (dy < 0 && fromRow > 0) toIndex = (fromRow - 1) * BOARD_SIZE + fromCol;
+      else return;
     }
 
     swapCells(start.index, toIndex);
@@ -582,80 +435,48 @@ export default function GameBoard() {
   if (board.length === 0) return null;
 
   return (
-    <div ref={containerRef} className="flex items-center justify-center w-full h-full p-2 sm:p-3 relative">
-      {/* Season Background */}
+    <div ref={containerRef} className={`flex items-center justify-center w-full h-full p-2 sm:p-3 relative ${hammerTarget ? 'cursor-crosshair' : ''}`}>
       <SeasonBackground season={currentSeason} />
 
-      <motion.div
-        className="relative z-10"
-        animate={screenShake ? { x: [0, -6, 6, -3, 3, 0] } : { x: 0 }}
-        transition={{ duration: 0.3 }}
-        style={{ width: gridSize, height: gridSize }}
-        data-grid="true"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-      >
-        {/* Character bubble */}
+      {/* ─── UNIQUE: Frenzy mode background pulse ──────────── */}
+      {frenzyMode && (
+        <motion.div className="absolute inset-0 pointer-events-none z-0" animate={{ background: ['rgba(255,145,0,0.05)', 'rgba(255,23,68,0.08)', 'rgba(255,145,0,0.05)'] }} transition={{ duration: 0.5, repeat: Infinity }} />
+      )}
+
+      <motion.div className="relative z-10" animate={screenShake ? { x: [0, -6, 6, -3, 3, 0] } : { x: 0 }} transition={{ duration: 0.3 }} style={{ width: gridSize, height: gridSize }} data-grid="true" onPointerDown={handlePointerDown} onPointerUp={handlePointerUp}>
         <CharacterBubble />
 
         {/* Board frame - DARK GLASS */}
-        <div
-          className="absolute rounded-3xl"
-          style={{
-            inset: -8,
-            background: `linear-gradient(145deg, ${chapter.colors.bg1}dd, ${chapter.colors.bg2}dd, ${chapter.colors.bg1}dd)`,
-            border: `3px solid ${chapter.colors.accent}33`,
-            boxShadow: `0 0 40px ${chapter.colors.accent}15, 0 0 80px ${chapter.colors.accent}08, inset 0 0 30px ${chapter.colors.accent}08`,
-          }}
-        >
-          {/* Grid cell slots */}
+        <div className="absolute rounded-3xl" style={{
+          inset: -8,
+          background: `linear-gradient(145deg, ${chapter.colors.bg1}dd, ${chapter.colors.bg2}dd, ${chapter.colors.bg1}dd)`,
+          border: `3px solid ${frenzyMode ? 'rgba(255,145,0,0.5)' : `${chapter.colors.accent}33`}`,
+          boxShadow: `0 0 40px ${frenzyMode ? 'rgba(255,145,0,0.2)' : `${chapter.colors.accent}15`}, 0 0 80px ${chapter.colors.accent}08, inset 0 0 30px ${chapter.colors.accent}08`,
+        }}>
           {Array.from({ length: BOARD_SIZE }, (_, r) =>
             Array.from({ length: BOARD_SIZE }, (_, c) => (
-              <div
-                key={`bg-${r}-${c}`}
-                className="absolute rounded-xl"
-                style={{
-                  left: c * (cellSize + GAP) + 2,
-                  top: r * (cellSize + GAP) + 2,
-                  width: cellSize - 4,
-                  height: cellSize - 4,
-                  background: (r + c) % 2 === 0
-                    ? `${chapter.colors.accent}0a`
-                    : `${chapter.colors.accent}06`,
-                  boxShadow: 'inset 0 1px 4px rgba(0,0,0,0.15)',
-                }}
-              />
+              <div key={`bg-${r}-${c}`} className="absolute rounded-xl" style={{
+                left: c * (cellSize + GAP) + 2, top: r * (cellSize + GAP) + 2,
+                width: cellSize - 4, height: cellSize - 4,
+                background: (r + c) % 2 === 0 ? `${chapter.colors.accent}0a` : `${chapter.colors.accent}06`,
+                boxShadow: 'inset 0 1px 4px rgba(0,0,0,0.15)',
+              }} />
             ))
           )}
-
-          {/* Inner border glow */}
-          <div className="absolute inset-0 rounded-3xl pointer-events-none"
-            style={{ boxShadow: `inset 0 0 20px ${chapter.colors.accent}08` }} />
+          <div className="absolute inset-0 rounded-3xl pointer-events-none" style={{ boxShadow: `inset 0 0 20px ${chapter.colors.accent}08` }} />
         </div>
 
         {/* Candy grid */}
         <AnimatePresence>
           {board.map((cell, index) => (
-            <div
-              key={cell.id}
-              className="absolute"
-              style={{
-                left: cell.col * (cellSize + GAP),
-                top: cell.row * (cellSize + GAP),
-                width: cellSize,
-                height: cellSize,
-              }}
-            >
+            <div key={cell.id} className="absolute" style={{ left: cell.col * (cellSize + GAP), top: cell.row * (cellSize + GAP), width: cellSize, height: cellSize }}>
               <Gem
-                type={cell.type}
-                special={cell.special}
-                isSelected={selectedCell === index}
-                isMatched={cell.isMatched}
+                type={cell.type} special={cell.special}
+                isSelected={selectedCell === index} isMatched={cell.isMatched}
                 isHint={hintCells?.includes(index) ?? false}
-                isDropping={cell.isDropping}
-                dropDistance={cell.dropDistance}
-                onClick={() => handleCellClick(index)}
-                cellSize={cellSize}
+                isDropping={cell.isDropping} dropDistance={cell.dropDistance}
+                onClick={() => handleCellClick(index)} cellSize={cellSize}
+                isBossTile={cell.isBossTile} isCorrupted={cell.isCorrupted}
               />
             </div>
           ))}
@@ -663,61 +484,46 @@ export default function GameBoard() {
 
         {/* Score Popups */}
         <AnimatePresence>
-          {scorePopups.map(popup => (
-            <ScorePopup key={popup.id} popup={popup} cellSize={cellSize} />
-          ))}
+          {scorePopups.map(popup => <ScorePopup key={popup.id} popup={popup} cellSize={cellSize} />)}
         </AnimatePresence>
 
-        {/* Particles */}
         <ParticleLayer cellSize={cellSize} />
 
         {/* Combo banner - EDGY */}
         <AnimatePresence>
-          {combo >= 2 && (
-            <motion.div
-              className="absolute -top-12 left-1/2 -translate-x-1/2 pointer-events-none z-20"
-              initial={{ opacity: 0, scale: 0.3, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.3 }}
-            >
-              <div
-                className="px-6 py-2.5 rounded-full font-black text-sm tracking-wide shadow-xl text-white"
-                style={{
-                  background: combo >= 4
-                    ? 'linear-gradient(135deg, #ff9100, #ff6d00)'
-                    : combo >= 3
-                    ? 'linear-gradient(135deg, #ff3d7f, #ff0844)'
-                    : 'linear-gradient(135deg, #aa00ff, #7c0dff)',
-                  boxShadow: `0 4px 25px ${chapter.colors.accent}55, 0 0 40px ${chapter.colors.accent}22`,
-                  textShadow: '0 2px 4px rgba(0,0,0,0.3)',
-                }}
-              >
+          {combo >= 2 && !frenzyMode && (
+            <motion.div className="absolute -top-12 left-1/2 -translate-x-1/2 pointer-events-none z-20" initial={{ opacity: 0, scale: 0.3, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.3 }}>
+              <div className="px-6 py-2.5 rounded-full font-black text-sm tracking-wide shadow-xl text-white" style={{
+                background: combo >= 5 ? 'linear-gradient(135deg, #ffd600, #ff6d00)' : combo >= 4 ? 'linear-gradient(135deg, #ff9100, #ff6d00)' : combo >= 3 ? 'linear-gradient(135deg, #ff3d7f, #ff0844)' : 'linear-gradient(135deg, #aa00ff, #7c0dff)',
+                boxShadow: `0 4px 25px ${chapter.colors.accent}55`,
+                textShadow: '0 2px 4px rgba(0,0,0,0.3)',
+              }}>
                 {combo >= 5 ? '🔥 MEGA' : combo >= 4 ? '⚡ SUPER' : combo >= 3 ? '💥 GREAT' : '⚡ SWEET'} ×{combo}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
+        {/* ─── UNIQUE: Frenzy Mode overlay ──────────────────── */}
+        <FrenzyOverlay cellSize={cellSize} gridSize={gridSize} />
+
+        {/* ─── UNIQUE: Gem Forge combo display ──────────────── */}
+        <ForgeComboDisplay />
+
+        {/* ─── UNIQUE: Hammer targeting cursor overlay ──────── */}
+        {hammerTarget && (
+          <motion.div className="absolute inset-0 flex items-center justify-center pointer-events-none z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <div className="px-4 py-2 rounded-xl shadow-lg" style={{ background: 'rgba(255,145,0,0.9)', border: '2px solid white' }}>
+              <span className="text-white font-black text-xs">🔨 TAP A GEM TO SMASH!</span>
+            </div>
+          </motion.div>
+        )}
+
         {/* Shuffle notification */}
         <AnimatePresence>
           {shuffleNotification && (
-            <motion.div
-              className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <motion.div
-                className="px-8 py-4 rounded-3xl shadow-2xl"
-                style={{
-                  background: `linear-gradient(135deg, ${chapter.colors.bg1}ee, ${chapter.colors.bg2}ee)`,
-                  border: `2px solid ${chapter.colors.accent}55`,
-                  boxShadow: `0 4px 30px ${chapter.colors.accent}33`,
-                }}
-                initial={{ scale: 0.5, y: 10 }}
-                animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.5, y: -10 }}
-              >
+            <motion.div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <motion.div className="px-8 py-4 rounded-3xl shadow-2xl" style={{ background: `linear-gradient(135deg, ${chapter.colors.bg1}ee, ${chapter.colors.bg2}ee)`, border: `2px solid ${chapter.colors.accent}55`, boxShadow: `0 4px 30px ${chapter.colors.accent}33` }} initial={{ scale: 0.5, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.5, y: -10 }}>
                 <p className="font-black text-xl" style={{ color: chapter.colors.accent, textShadow: `0 0 15px ${chapter.colors.accent}44` }}>🔀 Shuffling!</p>
                 <p className="text-xs mt-1 opacity-40">No moves available</p>
               </motion.div>
