@@ -1,0 +1,6 @@
+{
+  "name": "next-keeper",
+  "scripts": {
+    "dev": "bun --hot index.ts"
+  }
+}

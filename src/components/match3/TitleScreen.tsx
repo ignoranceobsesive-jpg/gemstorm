@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useGameStore } from '@/game/match3/store';
-import { GEM_COLORS, CHAPTERS, Season, getSeasonParticleType, WeatherParticle } from '@/game/match3/types';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Star, Volume2, VolumeX, Zap, Flame, Coins, Fish, ShoppingBag } from 'lucide-react';
-import { startMusic, stopMusic, isMusicPlaying } from '@/game/match3/sound';
+import { GEM_COLORS, CHAPTERS, WeatherParticle } from '@/game/match3/types';
+import { Star, Volume2, VolumeX, Zap, Coins, Fish, ShoppingBag } from 'lucide-react';
+import { startMusic, stopMusic } from '@/game/match3/sound';
 
 function seededRandom(seed: number): number {
   const x = Math.sin(seed * 127.1) * 43758.5453;
@@ -13,19 +12,11 @@ function seededRandom(seed: number): number {
 }
 
 const CANDY_ITEMS = ['⚡', '💣', '🔥', '💎', '⚡', '🚀', '💀', '⚡', '💥', '🔥'];
-const FLOAT_COUNT = 20;
-const floatConfigs = Array.from({ length: FLOAT_COUNT }, (_, i) => ({
-  left: seededRandom(i * 5 + 1) * 100,
-  duration: 6 + seededRandom(i * 5 + 2) * 8,
-  delay: seededRandom(i * 5 + 3) * 4,
-  emojiIdx: Math.floor(seededRandom(i * 5 + 4) * CANDY_ITEMS.length),
-  size: 18 + seededRandom(i * 5 + 5) * 14,
-}));
 
 // ─── Animated Energy Particles on Title ────────────────────────────
 function TitleParticles() {
   const [particles, setParticles] = useState<WeatherParticle[]>(() =>
-    Array.from({ length: 40 }, (_, i) => ({
+    Array.from({ length: 30 }, (_, i) => ({
       id: i,
       x: Math.random() * 100,
       y: Math.random() * 100,
@@ -34,7 +25,7 @@ function TitleParticles() {
       opacity: 0.15 + Math.random() * 0.5,
       drift: (Math.random() - 0.5) * 0.4,
       rotation: Math.random() * 360,
-      type: ['spark', 'neon', 'cosmic', 'magic'][Math.floor(i / 10)] as WeatherParticle['type'],
+      type: ['spark', 'neon', 'cosmic', 'magic'][Math.floor(i / 8)] as WeatherParticle['type'],
     }))
   );
 
@@ -106,27 +97,20 @@ export default function TitleScreen() {
         background: 'linear-gradient(135deg, #050510 0%, #0a0a25 15%, #0d0d35 30%, #150020 45%, #0d0d35 55%, #0a0a25 70%, #050510 85%, #020208 100%)',
       }}
     >
-      {/* Animated star field */}
+      {/* Animated star field - CSS only */}
       <div className="absolute inset-0">
-        {Array.from({ length: 50 }, (_, i) => (
-          <motion.div
+        {Array.from({ length: 40 }, (_, i) => (
+          <div
             key={`star-${i}`}
-            className="absolute rounded-full"
+            className="absolute rounded-full animate-pulse-glow"
             style={{
               width: 1 + seededRandom(i * 3) * 2,
               height: 1 + seededRandom(i * 3) * 2,
               left: `${seededRandom(i * 7) * 100}%`,
               top: `${seededRandom(i * 11) * 100}%`,
               background: i % 3 === 0 ? '#00e5ff' : i % 3 === 1 ? '#e040fb' : '#ffd600',
-            }}
-            animate={{
-              opacity: [0.1, 0.7, 0.1],
-              scale: [0.8, 1.3, 0.8],
-            }}
-            transition={{
-              duration: 2 + seededRandom(i * 13) * 3,
-              repeat: Infinity,
-              delay: seededRandom(i * 17) * 2,
+              animationDuration: `${2 + seededRandom(i * 13) * 3}s`,
+              animationDelay: `${seededRandom(i * 17) * 2}s`,
             }}
           />
         ))}
@@ -135,27 +119,21 @@ export default function TitleScreen() {
       {/* Energy particles */}
       <TitleParticles />
 
-      {/* Floating items */}
+      {/* Floating items - CSS only */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {floatConfigs.map((config, i) => (
-          <motion.div
-            key={i}
-            className="absolute select-none"
-            style={{ left: `${config.left}%`, fontSize: config.size }}
-            animate={{
-              y: ['110vh', '-10vh'],
-              rotate: [0, 360],
-              opacity: [0, 0.4, 0.4, 0],
-            }}
-            transition={{
-              duration: config.duration,
-              repeat: Infinity,
-              delay: config.delay,
-              ease: 'linear',
+        {Array.from({ length: 15 }, (_, i) => (
+          <div
+            key={`float-${i}`}
+            className="absolute select-none animate-fade-in"
+            style={{
+              left: `${seededRandom(i * 5 + 1) * 100}%`,
+              fontSize: 18 + seededRandom(i * 5 + 5) * 14,
+              animation: `float ${6 + seededRandom(i * 5 + 2) * 8}s linear ${seededRandom(i * 5 + 3) * 4}s infinite`,
+              opacity: 0.35,
             }}
           >
-            {CANDY_ITEMS[config.emojiIdx]}
-          </motion.div>
+            {CANDY_ITEMS[Math.floor(seededRandom(i * 5 + 4) * CANDY_ITEMS.length)]}
+          </div>
         ))}
       </div>
 
@@ -169,40 +147,34 @@ export default function TitleScreen() {
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: 'radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.5) 100%)' }} />
 
-      {/* Content - NO initial={{ opacity: 0 }} to prevent hydration flash */}
+      {/* Content - NO framer-motion, all CSS */}
       <div className="relative z-10 text-center">
         {/* Gem row */}
-        <motion.div
-          initial={{ scale: 0.8 }}
-          animate={{ scale: 1 }}
-          transition={{ type: 'spring', stiffness: 100, damping: 12 }}
-          className="mb-6"
-        >
+        <div className="mb-6">
           <div className="flex items-center justify-center gap-2">
             {GEM_COLORS.map((candy, i) => (
-              <motion.div
+              <div
                 key={candy.id}
-                className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl shadow-lg"
+                className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl shadow-lg animate-float"
                 style={{
                   background: `linear-gradient(135deg, ${candy.color}, ${candy.glow})`,
                   border: '2px solid rgba(255,255,255,0.3)',
                   boxShadow: `0 4px 15px ${candy.color}44, 0 0 20px ${candy.color}22`,
+                  animationDelay: `${i * 0.15}s`,
+                  animationDuration: '1.5s',
                 }}
-                animate={{ y: [0, -4, 0] }}
-                transition={{ delay: i * 0.15, duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
               >
                 <div className="w-full h-full flex items-center justify-center text-white text-lg sm:text-xl font-bold drop-shadow">
                   {candy.emoji}
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
-        </motion.div>
+        </div>
 
-        {/* Title - NEON EDGY */}
-        <motion.h1
-          className="text-5xl sm:text-7xl font-black mb-2"
-          animate={{ opacity: 1 }}
+        {/* Title */}
+        <h1
+          className="text-5xl sm:text-7xl font-black mb-2 animate-title-glow"
           style={{
             filter: 'drop-shadow(0 0 30px rgba(0,229,255,0.5)) drop-shadow(0 0 60px rgba(224,64,251,0.3))',
           }}
@@ -210,7 +182,7 @@ export default function TitleScreen() {
           <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-amber-400 bg-clip-text text-transparent">
             GEMSTORM
           </span>
-        </motion.h1>
+        </h1>
 
         <div className="text-base sm:text-lg font-black mb-2">
           <span className="bg-gradient-to-r from-cyan-400 via-red-400 to-amber-400 bg-clip-text text-transparent">
@@ -224,9 +196,7 @@ export default function TitleScreen() {
 
         {/* Stats */}
         {totalStars > 0 && (
-          <div
-            className="flex items-center justify-center gap-3 mb-4 text-sm flex-wrap"
-          >
+          <div className="flex items-center justify-center gap-3 mb-4 text-sm flex-wrap">
             <div className="flex items-center gap-1.5 bg-white/5 backdrop-blur-sm px-3 py-1.5 rounded-full border border-cyan-500/20">
               <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
               <span className="font-bold text-amber-300">{totalStars}</span>
@@ -241,77 +211,58 @@ export default function TitleScreen() {
           </div>
         )}
 
-        {/* Quick nav: Aquarium + Shop */}
+        {/* Quick nav */}
         {totalStars > 0 && (
           <div className="flex items-center justify-center gap-3 mb-5">
-            <motion.button
+            <button
               onClick={goToAquarium}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-cyan-300"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-cyan-300 hover:scale-105 active:scale-95 transition-transform"
               style={{ background: 'rgba(0,229,255,0.08)', border: '1px solid rgba(0,229,255,0.2)' }}
-              whileHover={{ scale: 1.05, background: 'rgba(0,229,255,0.12)' }}
-              whileTap={{ scale: 0.95 }}
             >
               <Fish className="w-3.5 h-3.5" />Aquarium {aquariumItems.length > 0 && <span className="text-[10px] opacity-50">({aquariumItems.length}🐟)</span>}
-            </motion.button>
-            <motion.button
+            </button>
+            <button
               onClick={goToShop}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-yellow-300"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-yellow-300 hover:scale-105 active:scale-95 transition-transform"
               style={{ background: 'rgba(255,214,0,0.08)', border: '1px solid rgba(255,214,0,0.2)' }}
-              whileHover={{ scale: 1.05, background: 'rgba(255,214,0,0.12)' }}
-              whileTap={{ scale: 0.95 }}
             >
               <ShoppingBag className="w-3.5 h-3.5" />Shop
-            </motion.button>
+            </button>
           </div>
         )}
 
         {/* Play button + Music toggle */}
         <div className="flex flex-col items-center gap-3">
-          <motion.button
+          <button
             onClick={handlePlay}
-            className="px-12 py-4 rounded-3xl font-black text-xl text-white flex items-center gap-3 shadow-xl transition-all"
+            className="px-12 py-4 rounded-3xl font-black text-xl text-white flex items-center gap-3 shadow-xl transition-transform hover:scale-105 active:scale-95 animate-pulse-glow"
             style={{
               background: 'linear-gradient(135deg, #00e5ff, #aa00ff, #ff3d7f)',
               boxShadow: '0 6px 30px rgba(0,229,255,0.3), 0 0 60px rgba(170,0,255,0.2), 0 2px 10px rgba(255,61,127,0.2)',
             }}
-            whileHover={{ scale: 1.07, boxShadow: '0 8px 40px rgba(0,229,255,0.4), 0 0 80px rgba(170,0,255,0.3)' }}
-            whileTap={{ scale: 0.95 }}
-            animate={{ boxShadow: [
-              '0 6px 30px rgba(0,229,255,0.3), 0 0 60px rgba(170,0,255,0.2), 0 2px 10px rgba(255,61,127,0.2)',
-              '0 8px 40px rgba(0,229,255,0.5), 0 0 80px rgba(170,0,255,0.3), 0 4px 15px rgba(255,61,127,0.3)',
-              '0 6px 30px rgba(0,229,255,0.3), 0 0 60px rgba(170,0,255,0.2), 0 2px 10px rgba(255,61,127,0.2)',
-            ] }}
-            transition={{ duration: 2, repeat: Infinity }}
           >
             <Zap className="w-6 h-6 fill-white" />
             PLAY!
-          </motion.button>
+          </button>
 
           {/* Music toggle */}
-          <motion.button
+          <button
             onClick={toggleMusic}
-            className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 backdrop-blur-sm border border-cyan-500/15 text-white/40 hover:text-white/70 transition-colors text-xs"
-            whileTap={{ scale: 0.95 }}
+            className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 backdrop-blur-sm border border-cyan-500/15 text-white/40 hover:text-white/70 transition-colors text-xs active:scale-95"
           >
             {musicEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
             {musicEnabled ? 'Music ON' : 'Music OFF'}
-          </motion.button>
+          </button>
 
           {totalStars === 0 && (
-            <motion.p
-              className="text-sm text-cyan-300/40 mt-2 font-bold"
-              animate={{ opacity: [0.3, 1, 0.3] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
+            <p className="text-sm text-cyan-300/40 mt-2 font-bold animate-pulse-glow">
               ⚡ Swipe or tap to swap gems! 🔥
-            </motion.p>
+            </p>
           )}
         </div>
 
-        {/* Season previews - COMPACT GRID */}
-        <div
-          className="mt-10 grid grid-cols-5 gap-2 max-w-sm mx-auto"
-        >
+        {/* Season previews */}
+        <div className="mt-10 grid grid-cols-5 gap-2 max-w-sm mx-auto">
           {CHAPTERS.slice(0, 5).map((ch) => (
             <div
               key={ch.id}
@@ -326,9 +277,7 @@ export default function TitleScreen() {
             </div>
           ))}
         </div>
-        <div
-          className="mt-2 grid grid-cols-5 gap-2 max-w-sm mx-auto"
-        >
+        <div className="mt-2 grid grid-cols-5 gap-2 max-w-sm mx-auto">
           {CHAPTERS.slice(5).map((ch) => (
             <div
               key={ch.id}
