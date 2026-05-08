@@ -8,30 +8,50 @@ import { motion, AnimatePresence } from 'framer-motion';
 const BASE_CELL_SIZE = 56;
 const GAP = 4;
 
-// ─── Season Background Component ──────────────────────────────────
+// ─── Season Background Component - DRAMATIC ─────────────────────
 function SeasonBackground({ season }: { season: string }) {
   const chapter = CHAPTERS.find(c => c.season === season) || CHAPTERS[0];
   const [particles, setParticles] = useState<WeatherParticle[]>(() => {
-    const count = season === 'rainy' ? 60 : season === 'snow' ? 40 : season === 'neon' ? 30 : 25;
+    const count = season === 'rainy' ? 80 : season === 'winter' ? 50 : season === 'neon' ? 35 : 30;
     return Array.from({ length: count }, (_, i) => ({
       id: i,
       x: Math.random() * 100,
       y: Math.random() * 100,
-      speed: 0.3 + Math.random() * 1.5,
+      speed: season === 'rainy' ? 1.5 + Math.random() * 3 : 0.3 + Math.random() * 1.5,
       size: season === 'rainy' ? 1 + Math.random() * 2 : 2 + Math.random() * 6,
       opacity: 0.2 + Math.random() * 0.6,
-      drift: (Math.random() - 0.5) * 0.5,
+      drift: season === 'rainy' ? 0.5 + Math.random() : (Math.random() - 0.5) * 0.5,
       rotation: Math.random() * 360,
       type: getSeasonParticleType(season as Season),
     }));
   });
+
+  // Lightning flash state for rainy season
+  const [lightning, setLightning] = useState(false);
+
+  useEffect(() => {
+    if (season !== 'rainy') return;
+    const interval = setInterval(() => {
+      if (Math.random() < 0.08) {
+        setLightning(true);
+        setTimeout(() => setLightning(false), 100);
+        setTimeout(() => {
+          if (Math.random() < 0.5) {
+            setLightning(true);
+            setTimeout(() => setLightning(false), 60);
+          }
+        }, 150);
+      }
+    }, 500);
+    return () => clearInterval(interval);
+  }, [season]);
 
   useEffect(() => {
     const interval = setInterval(() => {
       setParticles(prev => prev.map(p => {
         let newY = p.y + p.speed;
         let newX = p.x + p.drift;
-        let newRotation = p.rotation + (p.type === 'leaf' ? 2 : p.type === 'petal' ? 1.5 : 0);
+        let newRotation = p.rotation + (p.type === 'leaf' ? 3 : p.type === 'petal' ? 2 : 0);
 
         if (newY > 105) { newY = -5; newX = Math.random() * 100; }
         if (newX > 105) newX = -5;
@@ -39,7 +59,7 @@ function SeasonBackground({ season }: { season: string }) {
 
         return { ...p, x: newX, y: newY, rotation: newRotation };
       }));
-    }, 50);
+    }, 40);
     return () => clearInterval(interval);
   }, []);
 
@@ -55,25 +75,25 @@ function SeasonBackground({ season }: { season: string }) {
 
     switch (p.type) {
       case 'rain':
-        return { ...base, width: 2, height: p.size * 6, background: `linear-gradient(180deg, transparent, ${chapter.colors.particle}88)`, borderRadius: 2, transform: `rotate(10deg)` };
+        return { ...base, width: 2, height: p.size * 8, background: `linear-gradient(180deg, transparent, ${chapter.colors.particle}aa)`, borderRadius: 2, transform: `rotate(8deg)`, boxShadow: `0 0 4px ${chapter.colors.particle}44` };
       case 'snow':
-        return { ...base, width: p.size, height: p.size, background: 'white', borderRadius: '50%', boxShadow: `0 0 ${p.size}px rgba(255,255,255,0.5)`, transform: `rotate(${p.rotation}deg)` };
+        return { ...base, width: p.size, height: p.size, background: 'white', borderRadius: '50%', boxShadow: `0 0 ${p.size * 2}px rgba(255,255,255,0.6)`, transform: `rotate(${p.rotation}deg)` };
       case 'leaf':
         return { ...base, fontSize: p.size * 2, transform: `rotate(${p.rotation}deg)`, color: chapter.colors.particle };
       case 'petal':
         return { ...base, width: p.size, height: p.size * 0.6, background: chapter.colors.particle, borderRadius: '50% 0 50% 50%', transform: `rotate(${p.rotation}deg)`, opacity: p.opacity * 0.7 };
       case 'spark':
-        return { ...base, width: p.size * 0.5, height: p.size * 0.5, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 2}px ${chapter.colors.particle}` };
+        return { ...base, width: p.size * 0.6, height: p.size * 0.6, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 3}px ${chapter.colors.particle}, 0 0 ${p.size * 6}px ${chapter.colors.particle}66` };
       case 'star':
         return { ...base, fontSize: p.size * 1.5, transform: `rotate(${p.rotation}deg)`, color: chapter.colors.particle };
       case 'neon':
-        return { ...base, width: p.size, height: p.size, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 3}px ${chapter.colors.particle}, 0 0 ${p.size * 6}px ${chapter.colors.particle}44` };
+        return { ...base, width: p.size, height: p.size, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 4}px ${chapter.colors.particle}, 0 0 ${p.size * 8}px ${chapter.colors.particle}44` };
       case 'crystal':
-        return { ...base, width: p.size, height: p.size * 1.5, background: `${chapter.colors.particle}88`, borderRadius: 2, boxShadow: `0 0 ${p.size}px ${chapter.colors.particle}66`, transform: `rotate(${p.rotation}deg)` };
+        return { ...base, width: p.size, height: p.size * 1.5, background: `${chapter.colors.particle}88`, borderRadius: 2, boxShadow: `0 0 ${p.size * 2}px ${chapter.colors.particle}88`, transform: `rotate(${p.rotation}deg)` };
       case 'magic':
-        return { ...base, width: p.size * 0.4, height: p.size * 0.4, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 2}px ${chapter.colors.particle}, 0 0 ${p.size * 4}px ${chapter.colors.particle}44` };
+        return { ...base, width: p.size * 0.5, height: p.size * 0.5, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 3}px ${chapter.colors.particle}, 0 0 ${p.size * 6}px ${chapter.colors.particle}44` };
       case 'cosmic':
-        return { ...base, width: p.size * 0.6, height: p.size * 0.6, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 3}px ${chapter.colors.particle}, 0 0 ${p.size * 5}px rgba(255,214,0,0.3)` };
+        return { ...base, width: p.size * 0.6, height: p.size * 0.6, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 4}px ${chapter.colors.particle}, 0 0 ${p.size * 7}px rgba(255,214,0,0.4)` };
       default:
         return base;
     }
@@ -85,43 +105,58 @@ function SeasonBackground({ season }: { season: string }) {
     return null;
   };
 
-  // Season-specific gradient backgrounds - NEVER plain or single color
+  // DRAMATIC season backgrounds - dark, rich, never plain
   const getBackgroundStyle = (): React.CSSProperties => {
     switch (season) {
       case 'spring':
-        return { background: 'linear-gradient(135deg, #fce4ec 0%, #f8bbd0 25%, #c8e6c9 50%, #f48fb1 75%, #a5d6a7 100%)' };
+        return { background: 'linear-gradient(135deg, #0d1b0e 0%, #0a2010 20%, #153015 40%, #0d250d 60%, #1a3a1a 80%, #0d1b0e 100%)' };
       case 'summer':
-        return { background: 'linear-gradient(135deg, #fff8e1 0%, #ffe082 25%, #ffcc80 50%, #ffab40 75%, #ff6f00 100%)' };
+        return { background: 'linear-gradient(135deg, #1a0a00 0%, #2d1200 20%, #3d1500 40%, #1a0d00 60%, #2d1200 80%, #1a0a00 100%)' };
       case 'rainy':
-        return { background: 'linear-gradient(135deg, #1a237e 0%, #283593 25%, #3949ab 50%, #5c6bc0 75%, #7986cb 100%)' };
+        return { background: 'linear-gradient(135deg, #050a12 0%, #0a1020 20%, #0d1b2a 40%, #0a1422 60%, #0d1b2a 80%, #050a12 100%)' };
       case 'autumn':
-        return { background: 'linear-gradient(135deg, #fff3e0 0%, #ffab40 25%, #ff6e40 50%, #bf360c 75%, #ff8f00 100%)' };
+        return { background: 'linear-gradient(135deg, #1a0d00 0%, #2d1600 20%, #3d1e00 40%, #1a1000 60%, #2d1600 80%, #1a0d00 100%)' };
       case 'winter':
-        return { background: 'linear-gradient(135deg, #e8eaf6 0%, #c5cae9 25%, #9fa8da 50%, #7986cb 75%, #5c6bc0 100%)' };
+        return { background: 'linear-gradient(135deg, #050810 0%, #0a1020 20%, #101828 40%, #0a1222 60%, #101828 80%, #050810 100%)' };
       case 'neon':
-        return { background: 'linear-gradient(135deg, #0a0020 0%, #1a0040 25%, #0d0d2b 50%, #120035 75%, #0a001a 100%)' };
+        return { background: 'linear-gradient(135deg, #0a001a 0%, #0d0025 20%, #150030 40%, #0d0025 60%, #0a001a 80%, #05000d 100%)' };
       case 'candy':
-        return { background: 'linear-gradient(135deg, #fce4ec 0%, #f48fb1 25%, #ad1457 50%, #f06292 75%, #ec407a 100%)' };
+        return { background: 'linear-gradient(135deg, #1a000d 0%, #2d001a 20%, #3d0025 40%, #2d001a 60%, #1a000d 80%, #0f0008 100%)' };
       case 'crystal':
-        return { background: 'linear-gradient(135deg, #e0f7fa 0%, #00bcd4 25%, #0097a7 50%, #26c6da 75%, #006064 100%)' };
+        return { background: 'linear-gradient(135deg, #001a1a 0%, #002525 20%, #003030 40%, #002525 60%, #001a1a 80%, #000d0d 100%)' };
       case 'mystic':
-        return { background: 'linear-gradient(135deg, #1a0033 0%, #4a148c 25%, #7b1fa2 50%, #6a1b9a 75%, #311b92 100%)' };
+        return { background: 'linear-gradient(135deg, #0d001a 0%, #150025 20%, #1a0030 40%, #150025 60%, #0d001a 80%, #08000f 100%)' };
       case 'cosmic':
-        return { background: 'linear-gradient(135deg, #000011 0%, #0a0a2e 25%, #1a1a4e 50%, #0d0d3b 75%, #000022 100%)' };
+        return { background: 'linear-gradient(135deg, #020205 0%, #050510 20%, #0a0a20 40%, #050510 60%, #020205 80%, #010108 100%)' };
       default:
-        return { background: 'linear-gradient(135deg, #fce4ec, #f3e5f5, #e8eaf6, #e0f7fa, #fff3e0)' };
+        return { background: 'linear-gradient(135deg, #0a0a1a, #0d0d25, #0a0a1a)' };
     }
   };
 
   return (
     <div className="absolute inset-0 overflow-hidden" style={getBackgroundStyle()}>
-      {/* Ambient glow orbs */}
-      <div className="absolute top-[10%] left-[15%] w-40 h-40 rounded-full blur-3xl opacity-20"
+      {/* Lightning flash overlay */}
+      {lightning && (
+        <div className="absolute inset-0 bg-white/15 z-10 pointer-events-none transition-opacity" />
+      )}
+
+      {/* Dramatic ambient glow orbs */}
+      <div className="absolute top-[5%] left-[10%] w-60 h-60 rounded-full blur-3xl opacity-15"
         style={{ background: chapter.colors.accent }} />
-      <div className="absolute bottom-[20%] right-[10%] w-48 h-48 rounded-full blur-3xl opacity-15"
-        style={{ background: chapter.colors.bg2 }} />
-      <div className="absolute top-[50%] left-[60%] w-32 h-32 rounded-full blur-2xl opacity-10"
+      <div className="absolute bottom-[10%] right-[5%] w-72 h-72 rounded-full blur-3xl opacity-10"
         style={{ background: chapter.colors.particle }} />
+      <div className="absolute top-[50%] left-[60%] w-40 h-40 rounded-full blur-2xl opacity-8"
+        style={{ background: chapter.colors.accent }} />
+      <div className="absolute top-[30%] right-[30%] w-32 h-32 rounded-full blur-3xl opacity-5"
+        style={{ background: chapter.colors.particle }} />
+
+      {/* Animated scan line */}
+      <motion.div
+        className="absolute left-0 w-full h-px opacity-10 pointer-events-none"
+        style={{ background: `linear-gradient(90deg, transparent, ${chapter.colors.accent}, transparent)` }}
+        animate={{ top: ['0%', '100%'] }}
+        transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+      />
 
       {/* Season particles */}
       {particles.map(p => {
@@ -132,6 +167,10 @@ function SeasonBackground({ season }: { season: string }) {
           <div key={p.id} style={getParticleStyle(p)} />
         );
       })}
+
+      {/* Vignette effect */}
+      <div className="absolute inset-0 pointer-events-none"
+        style={{ background: 'radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.4) 100%)' }} />
     </div>
   );
 }
@@ -213,34 +252,34 @@ function Gem({
         style={{
           background: `linear-gradient(145deg, ${candy.color}, ${candy.glow})`,
           boxShadow: isSelected
-            ? `0 0 0 3px white, 0 0 20px ${candy.color}55, 0 6px 20px rgba(0,0,0,0.2)`
-            : `0 4px 12px ${candy.color}44, 0 2px 4px rgba(0,0,0,0.1), inset 0 2px 0 rgba(255,255,255,0.4), inset 0 -2px 4px rgba(0,0,0,0.1)`,
+            ? `0 0 0 3px white, 0 0 25px ${candy.color}55, 0 6px 20px rgba(0,0,0,0.3)`
+            : `0 4px 12px ${candy.color}44, 0 2px 4px rgba(0,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -2px 4px rgba(0,0,0,0.15)`,
           border: isSelected
             ? '3px solid white'
-            : `2px solid rgba(255,255,255,0.5)`,
+            : `2px solid rgba(255,255,255,0.4)`,
         }}
       >
         <div
           className="absolute inset-x-[8%] top-[6%] h-[38%] rounded-full"
-          style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.65), rgba(255,255,255,0.1))' }}
+          style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.08))' }}
         />
         <div
           className="absolute inset-x-0 bottom-0 h-[25%]"
-          style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.12), transparent)' }}
+          style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.15), transparent)' }}
         />
         <div
           className="absolute inset-0 flex items-center justify-center"
-          style={{ fontSize: cellSize * 0.52, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.2))', lineHeight: 1 }}
+          style={{ fontSize: cellSize * 0.52, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.3))', lineHeight: 1 }}
         >
           {candyEmoji}
         </div>
         <div
           className="absolute bg-white rounded-full"
-          style={{ width: cellSize * 0.1, height: cellSize * 0.1, top: cellSize * 0.1, left: cellSize * 0.13, opacity: 0.8, boxShadow: '0 0 4px rgba(255,255,255,0.9)' }}
+          style={{ width: cellSize * 0.1, height: cellSize * 0.1, top: cellSize * 0.1, left: cellSize * 0.13, opacity: 0.75, boxShadow: '0 0 4px rgba(255,255,255,0.9)' }}
         />
         <div
           className="absolute bg-white rounded-full"
-          style={{ width: cellSize * 0.06, height: cellSize * 0.06, top: cellSize * 0.2, left: cellSize * 0.26, opacity: 0.6 }}
+          style={{ width: cellSize * 0.06, height: cellSize * 0.06, top: cellSize * 0.2, left: cellSize * 0.26, opacity: 0.55 }}
         />
 
         {special !== 'none' && (
@@ -260,9 +299,9 @@ function SpecialBadge({ special, cellSize }: { special: SpecialType; cellSize: n
     case 'bomb':
       return (
         <motion.div
-          className="rounded-full bg-white flex items-center justify-center shadow-lg"
-          style={{ width: size, height: size, border: '2px solid #f97316' }}
-          animate={{ scale: [1, 1.2, 1] }}
+          className="rounded-full bg-black/80 flex items-center justify-center shadow-lg"
+          style={{ width: size, height: size, border: '2px solid #ff6b00' }}
+          animate={{ scale: [1, 1.2, 1], boxShadow: ['0 0 8px #ff6b00', '0 0 20px #ff6b00', '0 0 8px #ff6b00'] }}
           transition={{ duration: 0.5, repeat: Infinity }}
         >
           <span style={{ fontSize: size * 0.6 }}>💣</span>
@@ -271,8 +310,8 @@ function SpecialBadge({ special, cellSize }: { special: SpecialType; cellSize: n
     case 'lightning':
       return (
         <motion.div
-          className="rounded-full bg-white/90 flex items-center justify-center shadow-lg"
-          style={{ width: size, height: size, border: '2px solid #eab308' }}
+          className="rounded-full bg-black/80 flex items-center justify-center shadow-lg"
+          style={{ width: size, height: size, border: '2px solid #ffd600' }}
           animate={{ rotate: [0, -12, 12, 0] }}
           transition={{ duration: 0.35, repeat: Infinity }}
         >
@@ -286,9 +325,9 @@ function SpecialBadge({ special, cellSize }: { special: SpecialType; cellSize: n
           style={{
             width: size,
             height: size,
-            background: 'conic-gradient(#ff6b9d, #ffd43b, #51cf66, #339af0, #cc5de8, #ff6b9d)',
+            background: 'conic-gradient(#ff3d7f, #ffd600, #00e676, #00b0ff, #aa00ff, #ff3d7f)',
             border: '2px solid white',
-            boxShadow: '0 0 16px rgba(255,200,255,0.6)',
+            boxShadow: '0 0 20px rgba(255,200,255,0.6)',
           }}
           animate={{ rotate: 360 }}
           transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
@@ -297,12 +336,12 @@ function SpecialBadge({ special, cellSize }: { special: SpecialType; cellSize: n
     case 'cross':
       return (
         <motion.div
-          className="rounded-full bg-white/90 flex items-center justify-center shadow-lg font-black text-purple-500"
-          style={{ width: size, height: size, border: '2px solid #a855f7', fontSize: size * 0.5 }}
-          animate={{ scale: [1, 1.25, 1] }}
+          className="rounded-full bg-black/80 flex items-center justify-center shadow-lg font-black"
+          style={{ width: size, height: size, border: '2px solid #aa00ff', fontSize: size * 0.5 }}
+          animate={{ scale: [1, 1.25, 1], boxShadow: ['0 0 8px #aa00ff', '0 0 20px #aa00ff', '0 0 8px #aa00ff'] }}
           transition={{ duration: 0.4, repeat: Infinity }}
         >
-          ✦
+          <span style={{ color: '#d500f9' }}>✦</span>
         </motion.div>
       );
     default:
@@ -312,6 +351,7 @@ function SpecialBadge({ special, cellSize }: { special: SpecialType; cellSize: n
 
 // ─── Score Popup ──────────────────────────────────────────────────
 function ScorePopup({ popup, cellSize }: { popup: { value: number; combo: number; x: number; y: number }; cellSize: number }) {
+  const chapter = getChapterForLevel(useGameStore.getState().level);
   return (
     <motion.div
       className="absolute pointer-events-none z-20 text-center"
@@ -326,10 +366,18 @@ function ScorePopup({ popup, cellSize }: { popup: { value: number; combo: number
     >
       <div
         className={`inline-block font-black text-xl whitespace-nowrap px-4 py-1.5 rounded-2xl shadow-xl ${
-          popup.combo >= 3 ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white' :
-          popup.combo >= 2 ? 'bg-gradient-to-r from-pink-400 to-rose-500 text-white' :
-          'bg-white/90 backdrop-blur-sm text-gray-700 shadow-lg'
+          popup.combo >= 3 ? 'text-white' :
+          popup.combo >= 2 ? 'text-white' :
+          'text-white'
         }`}
+        style={{
+          background: popup.combo >= 3
+            ? 'linear-gradient(135deg, #ff9100, #ff6d00)'
+            : popup.combo >= 2
+            ? 'linear-gradient(135deg, #ff3d7f, #ff0844)'
+            : `${chapter.colors.accent}dd`,
+          boxShadow: `0 4px 15px ${chapter.colors.accent}44`,
+        }}
       >
         +{popup.value}
         {popup.combo >= 2 && <span className="ml-1">×{popup.combo}</span>}
@@ -361,7 +409,7 @@ function ParticleLayer({ cellSize }: { cellSize: number }) {
             height: p.size,
             backgroundColor: p.color,
             opacity: p.life,
-            boxShadow: `0 0 ${p.size * 2}px ${p.color}`,
+            boxShadow: `0 0 ${p.size * 3}px ${p.color}`,
             transform: 'translate(-50%, -50%)',
           }}
         />
@@ -370,10 +418,12 @@ function ParticleLayer({ cellSize }: { cellSize: number }) {
   );
 }
 
-// ─── Character Message Bubble ─────────────────────────────────────
+// ─── Character Message Bubble - EDGY ──────────────────────────────
 function CharacterBubble() {
   const characterMessage = useGameStore(s => s.characterMessage);
   const setCharacterMessage = useGameStore(s => s.setCharacterMessage);
+  const level = useGameStore(s => s.level);
+  const chapter = getChapterForLevel(level);
 
   useEffect(() => {
     if (characterMessage) {
@@ -386,16 +436,31 @@ function CharacterBubble() {
     <AnimatePresence>
       {characterMessage && (
         <motion.div
-          className="absolute -top-14 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+          className="absolute -top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
           initial={{ opacity: 0, y: 10, scale: 0.8 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -10, scale: 0.8 }}
         >
-          <div className="relative bg-white/95 backdrop-blur-sm rounded-2xl px-4 py-2 shadow-xl border-2 border-pink-200">
-            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-white/95 border-b-2 border-r-2 border-pink-200 transform rotate-45" />
+          <div
+            className="relative rounded-2xl px-5 py-2.5 shadow-xl"
+            style={{
+              background: `linear-gradient(135deg, ${chapter.colors.bg2}f0, ${chapter.colors.bg1}f0)`,
+              border: `2px solid ${chapter.colors.accent}66`,
+              boxShadow: `0 4px 20px ${chapter.colors.accent}33`,
+            }}
+          >
+            <div
+              className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 border-b-2 border-r-2 transform rotate-45"
+              style={{
+                background: chapter.colors.bg2,
+                borderColor: `${chapter.colors.accent}66`,
+              }}
+            />
             <div className="flex items-center gap-2">
-              <span className="text-xl">🧚</span>
-              <span className="text-sm font-bold text-pink-600 whitespace-nowrap">{characterMessage}</span>
+              <span className="text-xl">⚡</span>
+              <span className="text-sm font-black whitespace-nowrap" style={{ color: chapter.colors.accent, textShadow: `0 0 10px ${chapter.colors.accent}44` }}>
+                {characterMessage}
+              </span>
             </div>
           </div>
         </motion.div>
@@ -488,24 +553,20 @@ export default function GameBoard() {
     const threshold = cellSize * 0.3;
 
     if (dist < threshold) {
-      // Tap - use normal click logic
       selectCell(start.index);
       return;
     }
 
-    // Swipe detected - determine direction
     const [fromRow, fromCol] = [Math.floor(start.index / BOARD_SIZE), start.index % BOARD_SIZE];
     let toIndex: number;
 
     if (Math.abs(dx) > Math.abs(dy)) {
-      // Horizontal swipe
       if (dx > 0 && fromCol < BOARD_SIZE - 1) {
         toIndex = fromRow * BOARD_SIZE + (fromCol + 1);
       } else if (dx < 0 && fromCol > 0) {
         toIndex = fromRow * BOARD_SIZE + (fromCol - 1);
       } else return;
     } else {
-      // Vertical swipe
       if (dy > 0 && fromRow < BOARD_SIZE - 1) {
         toIndex = (fromRow + 1) * BOARD_SIZE + fromCol;
       } else if (dy < 0 && fromRow > 0) {
@@ -527,7 +588,7 @@ export default function GameBoard() {
 
       <motion.div
         className="relative z-10"
-        animate={screenShake ? { x: [0, -4, 4, -2, 2, 0] } : { x: 0 }}
+        animate={screenShake ? { x: [0, -6, 6, -3, 3, 0] } : { x: 0 }}
         transition={{ duration: 0.3 }}
         style={{ width: gridSize, height: gridSize }}
         data-grid="true"
@@ -537,26 +598,14 @@ export default function GameBoard() {
         {/* Character bubble */}
         <CharacterBubble />
 
-        {/* Board frame */}
+        {/* Board frame - DARK GLASS */}
         <div
           className="absolute rounded-3xl"
           style={{
-            inset: -6,
-            background: currentSeason === 'neon'
-              ? 'linear-gradient(145deg, rgba(10,0,32,0.9), rgba(26,0,64,0.9), rgba(10,0,32,0.9))'
-              : currentSeason === 'cosmic'
-              ? 'linear-gradient(145deg, rgba(0,0,17,0.9), rgba(26,26,78,0.9), rgba(0,0,17,0.9))'
-              : currentSeason === 'mystic'
-              ? 'linear-gradient(145deg, rgba(26,0,51,0.85), rgba(74,20,140,0.85), rgba(26,0,51,0.85))'
-              : currentSeason === 'rainy'
-              ? 'linear-gradient(145deg, rgba(26,35,126,0.85), rgba(57,73,171,0.85), rgba(26,35,126,0.85))'
-              : currentSeason === 'winter'
-              ? 'linear-gradient(145deg, rgba(232,234,246,0.9), rgba(197,202,233,0.9), rgba(232,234,246,0.9))'
-              : 'linear-gradient(145deg, rgba(255,255,255,0.85), rgba(255,255,255,0.75), rgba(255,255,255,0.85))',
-            border: `4px solid ${chapter.colors.accent}44`,
-            boxShadow: currentSeason === 'neon' || currentSeason === 'cosmic' || currentSeason === 'mystic'
-              ? `0 0 30px ${chapter.colors.accent}33, 0 0 60px ${chapter.colors.accent}11`
-              : `0 8px 40px ${chapter.colors.accent}15, 0 2px 8px rgba(0,0,0,0.04), inset 0 2px 0 rgba(255,255,255,0.3)`,
+            inset: -8,
+            background: `linear-gradient(145deg, ${chapter.colors.bg1}dd, ${chapter.colors.bg2}dd, ${chapter.colors.bg1}dd)`,
+            border: `3px solid ${chapter.colors.accent}33`,
+            boxShadow: `0 0 40px ${chapter.colors.accent}15, 0 0 80px ${chapter.colors.accent}08, inset 0 0 30px ${chapter.colors.accent}08`,
           }}
         >
           {/* Grid cell slots */}
@@ -573,11 +622,15 @@ export default function GameBoard() {
                   background: (r + c) % 2 === 0
                     ? `${chapter.colors.accent}0a`
                     : `${chapter.colors.accent}06`,
-                  boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.04)',
+                  boxShadow: 'inset 0 1px 4px rgba(0,0,0,0.15)',
                 }}
               />
             ))
           )}
+
+          {/* Inner border glow */}
+          <div className="absolute inset-0 rounded-3xl pointer-events-none"
+            style={{ boxShadow: `inset 0 0 20px ${chapter.colors.accent}08` }} />
         </div>
 
         {/* Candy grid */}
@@ -618,24 +671,28 @@ export default function GameBoard() {
         {/* Particles */}
         <ParticleLayer cellSize={cellSize} />
 
-        {/* Combo banner */}
+        {/* Combo banner - EDGY */}
         <AnimatePresence>
           {combo >= 2 && (
             <motion.div
-              className="absolute -top-10 left-1/2 -translate-x-1/2 pointer-events-none z-20"
+              className="absolute -top-12 left-1/2 -translate-x-1/2 pointer-events-none z-20"
               initial={{ opacity: 0, scale: 0.3, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.3 }}
             >
               <div
-                className={`px-5 py-2 rounded-full font-black text-sm tracking-wide shadow-xl text-white ${
-                  combo >= 4 ? 'bg-gradient-to-r from-amber-400 to-orange-500' :
-                  combo >= 3 ? 'bg-gradient-to-r from-orange-400 to-pink-500' :
-                  'bg-gradient-to-r from-pink-400 to-purple-500'
-                }`}
-                style={{ boxShadow: `0 4px 20px ${chapter.colors.accent}55` }}
+                className="px-6 py-2.5 rounded-full font-black text-sm tracking-wide shadow-xl text-white"
+                style={{
+                  background: combo >= 4
+                    ? 'linear-gradient(135deg, #ff9100, #ff6d00)'
+                    : combo >= 3
+                    ? 'linear-gradient(135deg, #ff3d7f, #ff0844)'
+                    : 'linear-gradient(135deg, #aa00ff, #7c0dff)',
+                  boxShadow: `0 4px 25px ${chapter.colors.accent}55, 0 0 40px ${chapter.colors.accent}22`,
+                  textShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                }}
               >
-                {combo >= 5 ? '🔥 MEGA' : combo >= 4 ? '⚡ SUPER' : combo >= 3 ? '✨ GREAT' : '🍬 SWEET'} ×{combo}
+                {combo >= 5 ? '🔥 MEGA' : combo >= 4 ? '⚡ SUPER' : combo >= 3 ? '💥 GREAT' : '⚡ SWEET'} ×{combo}
               </div>
             </motion.div>
           )}
@@ -651,17 +708,18 @@ export default function GameBoard() {
               exit={{ opacity: 0 }}
             >
               <motion.div
-                className="px-8 py-4 rounded-3xl backdrop-blur-md shadow-2xl"
+                className="px-8 py-4 rounded-3xl shadow-2xl"
                 style={{
-                  background: `${chapter.colors.bg1}dd`,
-                  border: `2px solid ${chapter.colors.accent}44`,
+                  background: `linear-gradient(135deg, ${chapter.colors.bg1}ee, ${chapter.colors.bg2}ee)`,
+                  border: `2px solid ${chapter.colors.accent}55`,
+                  boxShadow: `0 4px 30px ${chapter.colors.accent}33`,
                 }}
                 initial={{ scale: 0.5, y: 10 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.5, y: -10 }}
               >
-                <p className="font-black text-xl" style={{ color: chapter.colors.accent }}>🔀 Shuffling!</p>
-                <p className="text-xs mt-1 opacity-60">No moves available</p>
+                <p className="font-black text-xl" style={{ color: chapter.colors.accent, textShadow: `0 0 15px ${chapter.colors.accent}44` }}>🔀 Shuffling!</p>
+                <p className="text-xs mt-1 opacity-40">No moves available</p>
               </motion.div>
             </motion.div>
           )}

@@ -14,10 +14,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 // ─── Game Screen (Board + Score Panel) ────────────────────────────
 function GameScreen() {
   const phase = useGameStore(s => s.phase);
-  const currentSeason = useGameStore(s => s.currentSeason);
 
   return (
-    <div className="w-full min-h-screen flex flex-col sm:flex-row relative">
+    <div className="w-full min-h-screen flex flex-col sm:flex-row relative" style={{ background: '#050510' }}>
       {/* Mobile: Score Panel on top */}
       <div className="sm:hidden flex-shrink-0">
         <ScorePanel />
@@ -47,7 +46,7 @@ export default function Home() {
   const phase = useGameStore(s => s.phase);
 
   return (
-    <main className="w-full min-h-screen">
+    <main className="w-full min-h-screen" style={{ background: '#050510' }}>
       <AnimatePresence mode="wait">
         {phase === 'menu' && (
           <motion.div

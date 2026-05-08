@@ -25,6 +25,32 @@ Stage Summary:
 - Synthesized background music with season-specific scales and chord progressions
 - Weather/season particle systems (rain, snow, leaves, petals, neon sparks, crystals, magic, cosmic)
 - NEVER blank/single-color backgrounds - all screens use vibrant multi-gradient themes
-- Candy Fairy character with contextual messages
+- Candy Fairy character with contextual messages → Replaced with Storm Dragon (🐉) mascot
 - Story narrative between chapters
 - Scrollable level map with clouds, stars, and parallax effects
+
+---
+Task ID: 9
+Agent: Main
+Task: Make GEMSTORM less feminine, improve backgrounds and ScorePanel, edgier/more intense visual theme
+
+Work Log:
+- Completely overhauled types.ts: changed all chapter colors from pastel/soft to dark/neon (dark backgrounds with bright neon accents), renamed chapters (Thunder Grove, Inferno Beach, Storm Ridge, Ember Woods, Frost Peak, etc.), replaced fairy emoji with ⚡🔥⛈️💎💀, made gem colors more vivid/intense, replaced character messages with edgier action-oriented text ("DOMINATED!", "BRUTAL!", "CRUSH IT!", etc.)
+- Completely redesigned ScorePanel.tsx: dark glass-morphism panel with neon accent colors, animated scan line effect, dramatic progress bar with moving light streak + percentage + tick marks + star indicators below, danger-themed moves card with Skull icon when low, combo card with Flame icon and glow effects, score display with pulsing border glow animation, season indicator, neon-styled control buttons
+- Completely redesigned GameBoard.tsx backgrounds: ALL seasons now use deep dark gradients (never white/pink), added lightning flash effect for rainy season (random white overlay flashes), added dramatic ambient glow orbs, animated scan line, vignette overlay, heavier rain particles (80 for rainy), character bubble now uses dark glass with neon border instead of white/pink
+- Completely redesigned TitleScreen.tsx: deep dark cosmic background, replaced floating candy emojis with ⚡💣🔥💎🚀💀, replaced pink/purple orbs with cyan/purple/amber energy particles, title now uses cyan→purple→amber gradient instead of pink→purple, subtitle changed to "⚡ Match · Chain · Dominate 🔥", Play button uses cyan→purple→red gradient with Zap icon
+- Completely redesigned LevelCompleteScreen.tsx: replaced Candy Fairy with Storm Dragon mascot (🐉), dark glass speech bubble with cyan neon border, dark trophy with orange gradient, title changed to "⚡ Level Dominated!", confetti uses neon colors with glow effects, all cards use dark backgrounds with neon borders
+- Completely redesigned GameOverScreen.tsx: Storm Dragon mascot with red danger border, "Out of Moves!" title with Skull icon, red danger-themed progress bar, "Rise Again!" retry button with Flame icon
+- Completely redesigned LevelSelect.tsx: deep dark cosmic background (#050510), storm clouds instead of white clouds, energy particles instead of gold stars, "⚡ Storm Path" title instead of "Sweet Journey", all level nodes use dark backgrounds with neon borders, vignette overlay
+- Updated page.tsx: dark background (#050510) for all screens
+- Updated globals.css: darker theme variables, neon scrollbar colors, body background set to #050510
+
+Stage Summary:
+- Complete visual overhaul from soft/feminine/candy to dark/intense/neon/cyberpunk
+- No more pink, pastel, or white backgrounds anywhere
+- Storm Dragon (🐉) replaces Candy Fairy (🧚) as mascot
+- All chapter themes now dark with bright neon accents
+- ScorePanel is dramatically more visually rich with scan lines, light streaks, tick marks, danger states
+- Lightning flash effect during rainy season gameplay
+- All text/labels use uppercase tracking for aggressive/military feel
+- Game feels more like an action game than a casual candy game

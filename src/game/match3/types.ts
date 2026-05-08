@@ -1,4 +1,4 @@
-// ─── Season Types 🌸☀️🌧️🍂❄️🌃🍬💎🔮🚀 ──────────────────────────
+// ─── Season Types ⚡🔥🌪️❄️🌃💎🔮🚀 ──────────────────────────
 export type Season = 'spring' | 'summer' | 'rainy' | 'autumn' | 'winter' | 'neon' | 'candy' | 'crystal' | 'mystic' | 'cosmic';
 
 export interface Chapter {
@@ -19,75 +19,75 @@ export interface Chapter {
 
 export const CHAPTERS: Chapter[] = [
   {
-    id: 1, name: 'Spring Garden', season: 'spring', emoji: '🌸',
-    storyIntro: 'Welcome to the Sweetlands! The flowers are blooming and candies are everywhere...',
-    storyOutro: 'The garden is in full bloom! You\'ve mastered the spring breeze!',
-    colors: { bg1: '#fce4ec', bg2: '#f8bbd0', bg3: '#c8e6c9', accent: '#e91e63', particle: '#ff80ab' },
+    id: 1, name: 'Thunder Grove', season: 'spring', emoji: '⚡',
+    storyIntro: 'The Storm Grove awakens! Lightning buds bloom with raw energy...',
+    storyOutro: 'You\'ve electrified the grove! The storm bows to your power!',
+    colors: { bg1: '#0d1b0e', bg2: '#1a3a1a', bg3: '#0a1f0a', accent: '#00ff88', particle: '#39ff14' },
   },
   {
-    id: 2, name: 'Summer Beach', season: 'summer', emoji: '🏖️',
-    storyIntro: 'The sun is shining bright on Sugar Beach! Waves of flavor await...',
-    storyOutro: 'You\'ve surfed the candy waves! Summer sweetness is yours!',
-    colors: { bg1: '#fff8e1', bg2: '#ffcc02', bg3: '#ff6f00', accent: '#ff6d00', particle: '#ffd54f' },
+    id: 2, name: 'Inferno Beach', season: 'summer', emoji: '🔥',
+    storyIntro: 'The Blazing Shore burns bright! Molten candy waves crash on ember sands...',
+    storyOutro: 'You\'ve conquered the inferno! The molten crown is yours!',
+    colors: { bg1: '#1a0a00', bg2: '#3d1500', bg3: '#0d0500', accent: '#ff6b00', particle: '#ff9500' },
   },
   {
-    id: 3, name: 'Rainy Meadow', season: 'rainy', emoji: '🌧️',
-    storyIntro: 'A gentle rain falls on the Gumdrop Fields... The candies glisten with dew!',
-    storyOutro: 'The rain has revealed hidden treasures! You\'re a storm of skill!',
-    colors: { bg1: '#e3f2fd', bg2: '#90caf9', bg3: '#42a5f5', accent: '#1565c0', particle: '#64b5f6' },
+    id: 3, name: 'Storm Ridge', season: 'rainy', emoji: '⛈️',
+    storyIntro: 'Thunder cracks the sky! Rain hammers the ridge as gems shimmer in the downpour...',
+    storyOutro: 'You\'ve tamed the storm! Lightning itself obeys your combos!',
+    colors: { bg1: '#0a0f1a', bg2: '#0d1b2a', bg3: '#050a12', accent: '#4fc3f7', particle: '#29b6f6' },
   },
   {
-    id: 4, name: 'Autumn Forest', season: 'autumn', emoji: '🍂',
-    storyIntro: 'The Caramel Woods are alive with falling leaves and warm spices...',
-    storyOutro: 'The forest yields its sweetest secrets to the worthy!',
-    colors: { bg1: '#fff3e0', bg2: '#ffab40', bg3: '#bf360c', accent: '#e65100', particle: '#ff9800' },
+    id: 4, name: 'Ember Woods', season: 'autumn', emoji: '🔥',
+    storyIntro: 'The forest burns with amber fury! Crimson leaves rain like fire...',
+    storyOutro: 'The ember forest yields to your blazing combos!',
+    colors: { bg1: '#1a0d00', bg2: '#2d1600', bg3: '#0f0800', accent: '#ff5722', particle: '#ff8a65' },
   },
   {
-    id: 5, name: 'Winter Wonderland', season: 'winter', emoji: '❄️',
-    storyIntro: 'Snow blankets the Frosting Peaks... Only the bravest venture here!',
-    storyOutro: 'You\'ve conquered the cold! The Frosting Crown is yours!',
-    colors: { bg1: '#e8eaf6', bg2: '#c5cae9', bg3: '#7986cb', accent: '#304ffe', particle: '#e8eaf6' },
+    id: 5, name: 'Frost Peak', season: 'winter', emoji: '❄️',
+    storyIntro: 'The frozen summit bites with icy fury! Only the fierce survive...',
+    storyOutro: 'You\'ve shattered the frost! The glacier king falls!',
+    colors: { bg1: '#0a0f1a', bg2: '#101828', bg3: '#050810', accent: '#00e5ff', particle: '#80deea' },
   },
   {
     id: 6, name: 'Neon City', season: 'neon', emoji: '🌃',
-    storyIntro: 'Welcome to Cyber-Sweet City, where candy meets technology!',
-    storyOutro: 'The neon lights bow to your combo mastery! You\'re legendary!',
-    colors: { bg1: '#1a0033', bg2: '#4a148c', bg3: '#0d0d0d', accent: '#00e5ff', particle: '#e040fb' },
+    storyIntro: 'Welcome to Cyber-Sweet City, where candy meets raw voltage!',
+    storyOutro: 'The neon grid bows to your combo mastery! You\'re legendary!',
+    colors: { bg1: '#0a001a', bg2: '#150030', bg3: '#05000d', accent: '#00e5ff', particle: '#e040fb' },
   },
   {
-    id: 7, name: 'Candy Kingdom', season: 'candy', emoji: '👑',
-    storyIntro: 'The Candy Crown calls! Enter the sugariest kingdom ever!',
-    storyOutro: 'All hail the Candy Champion! The kingdom rejoices!',
-    colors: { bg1: '#fce4ec', bg2: '#f48fb1', bg3: '#ad1457', accent: '#ff1744', particle: '#ff80ab' },
+    id: 7, name: 'Candy Warzone', season: 'candy', emoji: '👑',
+    storyIntro: 'The Sugar Wars rage! Enter the most intense candy battlefield!',
+    storyOutro: 'All hail the Candy Warlord! The battlefield is yours!',
+    colors: { bg1: '#1a000d', bg2: '#2d001a', bg3: '#0f0008', accent: '#ff1744', particle: '#ff5252' },
   },
   {
     id: 8, name: 'Crystal Caves', season: 'crystal', emoji: '💎',
-    storyIntro: 'Deep below the Sweetlands lie the Crystal Caves... Shine bright!',
-    storyOutro: 'The crystals sing your name! You\'ve unlocked their radiance!',
-    colors: { bg1: '#e0f7fa', bg2: '#00bcd4', bg3: '#006064', accent: '#00e5ff', particle: '#80deea' },
+    storyIntro: 'Deep below lie the Crystal Caves... Sharp gems gleam with deadly beauty!',
+    storyOutro: 'The crystals resonate with your power! Their radiance obeys you!',
+    colors: { bg1: '#001a1a', bg2: '#002d2d', bg3: '#000d0d', accent: '#00e5ff', particle: '#26c6da' },
   },
   {
-    id: 9, name: 'Mystic Realm', season: 'mystic', emoji: '🔮',
-    storyIntro: 'The Enchanted Sweets Realm reveals itself... Magic flows through every gem!',
-    storyOutro: 'Your magic is unmatched! The realm\'s power is yours!',
-    colors: { bg1: '#f3e5f5', bg2: '#9c27b0', bg3: '#4a148c', accent: '#d500f9', particle: '#ce93d8' },
+    id: 9, name: 'Void Realm', season: 'mystic', emoji: '🔮',
+    storyIntro: 'The Void Realm tears open! Dark magic surges through every gem!',
+    storyOutro: 'Your dark magic is unmatched! The void\'s power is yours!',
+    colors: { bg1: '#0d001a', bg2: '#1a002d', bg3: '#08000f', accent: '#d500f9', particle: '#ea80fc' },
   },
   {
-    id: 10, name: 'Cosmic Voyage', season: 'cosmic', emoji: '🚀',
-    storyIntro: 'Blast off into the Candy Cosmos! Stars are made of sugar here!',
-    storyOutro: 'You\'ve conquered the cosmos! You are the ULTIMATE Gemstorm Master! 🏆',
-    colors: { bg1: '#0a0a2e', bg2: '#1a1a4e', bg3: '#000011', accent: '#ffd600', particle: '#7c4dff' },
+    id: 10, name: 'Cosmic Abyss', season: 'cosmic', emoji: '🚀',
+    storyIntro: 'Plunge into the Candy Abyss! Stars die and are reborn as sugar!',
+    storyOutro: 'You\'ve conquered the cosmos! You are the ULTIMATE Gemstorm Overlord! 🏆',
+    colors: { bg1: '#050510', bg2: '#0a0a20', bg3: '#020208', accent: '#ffd600', particle: '#7c4dff' },
   },
 ];
 
-// ─── Candy Types 🍬🍭🍰 ────────────────────────────────────────────
+// ─── Candy Types ⚡💎🔥 ────────────────────────────────────────────
 export const GEM_COLORS = [
-  { id: 'lollipop',  color: '#ff6b9d', glow: '#ff3d7f', gradient: 'from-pink-400 to-rose-500',    emoji: '🍭', label: 'Lollipop' },
-  { id: 'gummy',     color: '#51cf66', glow: '#37b24d', gradient: 'from-green-400 to-emerald-500', emoji: '🍏', label: 'Gummy' },
-  { id: 'chocolate', color: '#ff922b', glow: '#f76707', gradient: 'from-orange-400 to-amber-500',  emoji: '🍫', label: 'Chocolate' },
-  { id: 'cupcake',   color: '#cc5de8', glow: '#ae3ec9', gradient: 'from-purple-400 to-fuchsia-500',emoji: '🧁', label: 'Cupcake' },
-  { id: 'candy',     color: '#339af0', glow: '#1c7ed6', gradient: 'from-blue-400 to-sky-500',      emoji: '🍬', label: 'Candy' },
-  { id: 'donut',     color: '#ffd43b', glow: '#fab005', gradient: 'from-yellow-300 to-amber-400',  emoji: '🍩', label: 'Donut' },
+  { id: 'lollipop',  color: '#ff3d7f', glow: '#ff0844', gradient: 'from-rose-500 to-red-600',      emoji: '🍭', label: 'Lollipop' },
+  { id: 'gummy',     color: '#00e676', glow: '#00c853', gradient: 'from-emerald-400 to-green-600',  emoji: '🟢', label: 'Gummy' },
+  { id: 'chocolate', color: '#ff9100', glow: '#ff6d00', gradient: 'from-orange-500 to-amber-700',   emoji: '🍫', label: 'Chocolate' },
+  { id: 'cupcake',   color: '#aa00ff', glow: '#7c0dff', gradient: 'from-purple-500 to-violet-700',  emoji: '🧁', label: 'Cupcake' },
+  { id: 'candy',     color: '#00b0ff', glow: '#0091ea', gradient: 'from-cyan-400 to-blue-600',      emoji: '🍬', label: 'Candy' },
+  { id: 'donut',     color: '#ffd600', glow: '#ffab00', gradient: 'from-yellow-400 to-orange-500',  emoji: '🍩', label: 'Donut' },
 ] as const;
 
 export type GemType = 0 | 1 | 2 | 3 | 4 | 5;
@@ -118,41 +118,41 @@ export interface LevelDef {
 
 // ─── Generate 100 Levels ────────────────────────────────────────────
 const LEVEL_NAMES: string[][] = [
-  // Chapter 1: Spring Garden
-  ['Candy Lane', 'Petal Push', 'Bloom Burst', 'Daisy Chain', 'Tulip Twist', 'Rose Rush', 'Vine Vibe', 'Blossom Bash', 'Pollen Power', 'Garden Glory'],
-  // Chapter 2: Summer Beach
-  ['Sunbeam', 'Wave Ride', 'Sand Shuffle', 'Coral Craze', 'Shell Shock', 'Tide Turn', 'Surf Swirl', 'Lagoon Leap', 'Coastal Combo', 'Beach Boss'],
-  // Chapter 3: Rainy Meadow
-  ['Drizzle Drop', 'Puddle Pop', 'Mist Match', 'Storm Surge', 'Rain Rush', 'Thunder Triple', 'Fog Frenzy', 'Splash Sync', 'Cloud Crash', 'Lightning Lord'],
-  // Chapter 4: Autumn Forest
-  ['Leaf Leap', 'Amber Arc', 'Maple Mix', 'Harvest Haze', 'Cider Swirl', 'Acorn Ace', 'Spice Storm', 'Gourd Glory', 'Ember Echo', 'Forest Fire'],
-  // Chapter 5: Winter Wonderland
-  ['Frost Bite', 'Snow Shift', 'Ice Impact', 'Blizzard Blitz', 'Flake Frenzy', 'Glacier Gale', 'Sleet Storm', 'Crystal Chill', 'Arctic Aura', 'Frozen Fist'],
+  // Chapter 1: Thunder Grove
+  ['Spark Strike', 'Volt Vibe', 'Thunder Clash', 'Storm Surge', 'Blaze Burst', 'Shock Wave', 'Lightning Link', 'Power Pulse', 'Rampage Rush', 'Thunder Lord'],
+  // Chapter 2: Inferno Beach
+  ['Heat Wave', 'Blaze Run', 'Magma Mix', 'Ember Echo', 'Fire Fury', 'Scorch Sync', 'Flame Fist', 'Ash Assault', 'Inferno Impact', 'Blaze Boss'],
+  // Chapter 3: Storm Ridge
+  ['Downpour', 'Thunder Crack', 'Flood Force', 'Tempest Twin', 'Rain Rage', 'Lightning Lord', 'Cloudburst', 'Storm Sync', 'Gale Crash', 'Storm King'],
+  // Chapter 4: Ember Woods
+  ['Fire Fall', 'Crimson Arc', 'Blaze Blend', 'Ash Ambush', 'Ember Edge', 'Scorch Strike', 'Flame Front', 'Blaze Boss', 'Inferno Iron', 'Wildfire'],
+  // Chapter 5: Frost Peak
+  ['Ice Impact', 'Frost Force', 'Blizzard Blitz', 'Glacier Gale', 'Hail Storm', 'Arctic Assault', 'Freeze Frame', 'Permafrost', 'Cold Crush', 'Frost King'],
   // Chapter 6: Neon City
   ['Pixel Pop', 'Glitch Grid', 'Circuit Sync', 'Byte Burst', 'Laser Link', 'Holo Hype', 'Pulse Power', 'Matrix Match', 'Vibe Vector', 'Neon Nova'],
-  // Chapter 7: Candy Kingdom
-  ['Sugar Spike', 'Frosting Flip', 'Icing Impact', 'Caramel Crash', 'Marsh Mix', 'Waffle Wave', 'Cookie Chain', 'Truffle Twist', 'Bonbon Blast', 'Candy Crown'],
+  // Chapter 7: Candy Warzone
+  ['Sugar Spike', 'Warpath', 'Combat Clash', 'Caramel Crush', 'Warfare Mix', 'Battle Blitz', 'Siege Storm', 'Warfront', 'Onslaught', 'Warlord Crown'],
   // Chapter 8: Crystal Caves
   ['Gem Glint', 'Shard Shift', 'Prism Pulse', 'Quartz Quest', 'Diamond Dash', 'Opal Orbit', 'Sapphire Sync', 'Ruby Rush', 'Emerald Echo', 'Crystal King'],
-  // Chapter 9: Mystic Realm
-  ['Spell Swap', 'Arcane Array', 'Rune Rush', 'Enchant Edge', 'Charm Chain', 'Hex Harmony', 'Witch Wave', 'Sorcery Sync', 'Magic Master', 'Mystic Maven'],
-  // Chapter 10: Cosmic Voyage
-  ['Star Shift', 'Nebula Net', 'Comet Chain', 'Orbit Order', 'Galaxy Grid', 'Pulsar Pop', 'Quasar Quest', 'Void Vortex', 'Supernova Sync', 'Cosmic Champion'],
+  // Chapter 9: Void Realm
+  ['Void Strike', 'Arcane Array', 'Rune Rush', 'Enchant Edge', 'Dark Charm', 'Hex Harmony', 'Shadow Wave', 'Sorcery Sync', 'Void Master', 'Abyss Lord'],
+  // Chapter 10: Cosmic Abyss
+  ['Star Shift', 'Nebula Net', 'Comet Chain', 'Orbit Order', 'Galaxy Grid', 'Pulsar Pop', 'Quasar Quest', 'Void Vortex', 'Supernova Sync', 'Cosmic Overlord'],
 ];
 
-const LEVEL_EMOJIS = ['🌸','🌺','🌻','🌷','🌹','🌿','🍀','💐','🌼','🌺','☀️','🌊','🐚','🏖️','🏄','🌴','🍹','🐠','🌅','🦀','🌧️','💧','⛈️','🌈','☔','🌊','🌫️','💧','⛈️','🌤️','🍂','🍁','🎃','🌾','🍎','🍐','🌰','🍄','🔥','🏕️','❄️','⛄','🌨️','🧊','💎','🦌','🏔️','🌬️','🧊','👑','🌃','💜','⚡','🎮','💠','🔮','💡','🖥️','🌟','👑','🍬','🍰','🎂','🍮','🧁','🍩','🍪','🍫','🍯','🏆','💎','💠','🔮','✨','🔮','🌙','💫','⭐','🌟','🪄','🔮','🧙','🏆','🔮','🪐','💫','⭐','🌟','✨','🛸','🌌','🌠','👽','🚀','🏆'];
+const LEVEL_EMOJIS = ['⚡','🔥','💥','🌪️','⚡','🔥','💎','💥','🌪️','👑','🔥','🌋','💥','🔥','⚡','🌋','💀','🔥','🌋','👑','⛈️','⚡','🌧️','⛈️','⚡','🌧️','💧','⚡','⛈️','👑','🔥','🍂','🍁','🔥','🍂','🔥','🔥','🍁','🔥','👑','❄️','🧊','🌨️','❄️','💎','🧊','🧊','❄️','🧊','👑','🌃','💜','⚡','🎮','💠','🔮','💡','🖥️','🌟','👑','⚔️','🗡️','💥','🔥','⚔️','🗡️','💀','🔥','⚔️','👑','💎','💠','🔮','✨','🔮','🌙','💫','⭐','🌟','🪄','🔮','💀','👑','🪐','💫','⭐','🌟','✨','🛸','🌌','🌠','💀','🚀','👑'];
 
 const LEVEL_DESCS: string[][] = [
-  ['A sweet beginning!', 'Push those petals!', 'Blooming combos!', 'Chain of daisies!', 'Twist & match!', 'Rush to glory!', 'Climbing vines!', 'Blossom blast!', 'Power of pollen!', 'Garden mastery!'],
-  ['Catch some rays!', 'Ride the wave!', 'Sandy swaps!', 'Coral madness!', 'Shelling out combos!', 'Turn the tide!', 'Surf the sweets!', 'Leap the lagoon!', 'Coastal champion!', 'Beach boss battle!'],
-  ['Light drizzle ahead!', 'Puddle popping!', 'Misty matches!', 'Storm of combos!', 'Rain rush mode!', 'Thunderous triple!', 'Foggy frenzy!', 'Splash sync!', 'Cloud crash down!', 'Lord of lightning!'],
-  ['Leaves are falling!', 'Amber arcs await!', 'Maple magic!', 'Harvest time!', 'Cider swirls!', 'Acorn accuracy!', 'Spice storm!', 'Gourd glory!', 'Ember echoes!', 'Forest on fire!'],
-  ['First frost!', 'Snow shift!', 'Ice impact!', 'Blitz the blizzard!', 'Flake frenzy!', 'Glacier gale!', 'Sleet storming!', 'Crystal chill!', 'Arctic aura!', 'Frozen fist!'],
+  ['Strike first!', 'Volt out!', 'Thunder time!', 'Surge ahead!', 'Burst through!', 'Shock the grid!', 'Link the lightning!', 'Pulse power!', 'Rampage mode!', 'Lord of thunder!'],
+  ['Feel the heat!', 'Run the blaze!', 'Mix the magma!', 'Echo the embers!', 'Fuel the fury!', 'Sync the scorch!', 'Fist of flame!', 'Ash assault!', 'Inferno impact!', 'Boss of the blaze!'],
+  ['Downpour incoming!', 'Crack the sky!', 'Flood force!', 'Twin tempest!', 'Rain rage!', 'Lord of lightning!', 'Burst the clouds!', 'Storm sync!', 'Gale crash!', 'King of storms!'],
+  ['Fire falls!', 'Crimson arc!', 'Blend the blaze!', 'Ambush the ash!', 'Edge of ember!', 'Strike & scorch!', 'Flame front!', 'Boss the blaze!', 'Iron inferno!', 'WILDFIRE!'],
+  ['Ice impact!', 'Force the frost!', 'Blitz the blizzard!', 'Gale of glacier!', 'Storm of hail!', 'Arctic assault!', 'Frame freeze!', 'Permafrost!', 'Cold crush!', 'King of frost!'],
   ['Pixel perfect!', 'Glitch the grid!', 'Circuit synced!', 'Burst the bytes!', 'Laser linked!', 'Holographic hype!', 'Power pulse!', 'Matrix matched!', 'Vibe vector!', 'Neon nova!'],
-  ['Sugar spike!', 'Frosting flip!', 'Icing on top!', 'Caramel crash!', 'Mix the marsh!', 'Wave of waffles!', 'Cookie chains!', 'Twist the truffle!', 'Bonbon blast!', 'Claim the crown!'],
+  ['Sugar spike!', 'Warpath open!', 'Clash of candy!', 'Crush the caramel!', 'Warfare mix!', 'Blitz battle!', 'Storm the siege!', 'Frontline fury!', 'Total onslaught!', 'Warlord crown!'],
   ['Gems are glinting!', 'Shift the shards!', 'Pulse the prism!', 'Quest for quartz!', 'Diamond dash!', 'Orbit the opal!', 'Sync sapphires!', 'Rush the rubies!', 'Echo emeralds!', 'Crystal king!'],
-  ['Swap the spell!', 'Arcane arrays!', 'Runic rush!', 'Edge of enchant!', 'Chain of charms!', 'Hex harmony!', 'Witchy waves!', 'Sorcery sync!', 'Master the magic!', 'Mystic maven!'],
-  ['Shift the stars!', 'Net the nebula!', 'Chain comets!', 'Order the orbit!', 'Grid the galaxy!', 'Pop the pulsar!', 'Quest the quasar!', 'Vortex the void!', 'Sync supernova!', 'CHAMPION!'],
+  ['Strike the void!', 'Arcane arrays!', 'Runic rush!', 'Edge of enchant!', 'Dark charms!', 'Hex harmony!', 'Shadow waves!', 'Sorcery sync!', 'Master the void!', 'Lord of abyss!'],
+  ['Shift the stars!', 'Net the nebula!', 'Chain comets!', 'Order the orbit!', 'Grid the galaxy!', 'Pop the pulsar!', 'Quest the quasar!', 'Vortex the void!', 'Sync supernova!', 'OVERLORD!'],
 ];
 
 export const LEVELS: LevelDef[] = [];
@@ -236,7 +236,7 @@ export function getChapterForLevel(levelId: number): Chapter {
 // Helper to get season particle type
 export function getSeasonParticleType(season: Season): WeatherParticle['type'] {
   switch (season) {
-    case 'spring': return 'petal';
+    case 'spring': return 'spark';
     case 'summer': return 'spark';
     case 'rainy': return 'rain';
     case 'autumn': return 'leaf';
@@ -249,28 +249,28 @@ export function getSeasonParticleType(season: Season): WeatherParticle['type'] {
   }
 }
 
-// Character messages
+// Character messages - edgy/action style
 export const CHARACTER_MESSAGES = {
   levelStart: [
-    'Let\'s go! 🍭', 'You got this! 💪', 'Sweet time! 🍬', 'Crush it! ⚡', 'Combo time! 🔥',
+    'Let\'s CRUSH it! ⚡', 'Dominate! 💪', 'Unleash chaos! 🔥', 'Strike hard! ⚡', 'Combo time! 🔥',
   ],
   combo: [
-    'SWEET! 🍬', 'GREAT! ✨', 'SUPER! ⚡', 'MEGA! 🔥', 'LEGENDARY! 👑',
+    'BRUTAL! ⚡', 'DEVASTATING! 💥', 'OVERWHELM! 🔥', 'MEGA STRIKE! ⚡', 'LEGENDARY! 👑',
   ],
   lowMoves: [
-    'Careful! 😰', 'Think wisely! 🤔', 'Last chances! 💫',
+    'No retreat! 😤', 'Fight on! 💪', 'Final push! ⚡',
   ],
   levelComplete: [
-    'AMAZING! 🎉', 'You\'re INCREDIBLE! 🌟', 'SWEET VICTORY! 🏆', 'CHAMPION! 👑', 'BRILLIANT! ✨',
+    'DOMINATED! 🏆', 'ABSOLUTE POWER! ⚡', 'CRUSHED IT! 🔥', 'UNSTOPPABLE! 💥', 'VICTORIOUS! 👑',
   ],
   gameOver: [
-    'So close! 😢', 'Try again! 💪', 'Don\'t give up! 🔥',
+    'Not over yet! 😤', 'Rise again! 💪', 'Come back stronger! 🔥',
   ],
   shuffle: [
-    'Mixing it up! 🔀', 'Fresh board! 🆕', 'New chances! 💫',
+    'Remix! 🔀', 'Fresh chaos! 🆕', 'New strike! ⚡',
   ],
   hint: [
-    'Try this! 👆', 'Over here! 👉', 'Look closely! 👀',
+    'Strike here! 👆', 'Target locked! 🎯', 'Weak spot! 👉',
   ],
 };
 

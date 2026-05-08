@@ -4,10 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { useGameStore } from '@/game/match3/store';
 import { LEVELS, CHAPTERS, getChapterForLevel, getCharacterMessage } from '@/game/match3/types';
 import { motion } from 'framer-motion';
-import { Star, ArrowRight, RotateCcw, Home, Trophy, Sparkles } from 'lucide-react';
+import { Star, ArrowRight, RotateCcw, Home, Trophy, Zap, Flame } from 'lucide-react';
 
-// ─── Character Mascot ─────────────────────────────────────────────
-function CandyFairy({ message, jumping = false }: { message?: string; jumping?: boolean }) {
+// ─── Storm Dragon Mascot ─────────────────────────────────────────
+function StormMascot({ message, jumping = false }: { message?: string; jumping?: boolean }) {
   return (
     <motion.div
       className="flex flex-col items-center"
@@ -20,28 +20,42 @@ function CandyFairy({ message, jumping = false }: { message?: string; jumping?: 
         animate={{ scale: 1, rotate: 0 }}
         transition={{ type: 'spring', delay: 0.2 }}
       >
-        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-pink-300 via-purple-300 to-cyan-300 flex items-center justify-center shadow-xl"
-          style={{ border: '3px solid rgba(255,255,255,0.7)', boxShadow: '0 8px 30px rgba(236,72,153,0.3), 0 0 40px rgba(168,85,247,0.2)' }}>
-          <span className="text-5xl">🧚</span>
+        <div
+          className="w-24 h-24 rounded-full flex items-center justify-center shadow-xl"
+          style={{
+            background: 'linear-gradient(135deg, #0a0a2e, #1a1a4e, #0a0a2e)',
+            border: '3px solid rgba(0,229,255,0.5)',
+            boxShadow: '0 8px 30px rgba(0,229,255,0.2), 0 0 40px rgba(170,0,255,0.15)',
+          }}
+        >
+          <span className="text-5xl">🐉</span>
         </div>
-        {/* Sparkle ring */}
+        {/* Electric ring */}
         <motion.div
-          className="absolute -inset-3 rounded-full border-2 border-dashed border-pink-300/40"
+          className="absolute -inset-3 rounded-full border-2 border-dashed border-cyan-400/30"
           animate={{ rotate: 360 }}
-          transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+          transition={{ duration: 6, repeat: Infinity, ease: 'linear' }}
         />
       </motion.div>
 
       {/* Speech bubble */}
       {message && (
         <motion.div
-          className="mt-2 relative bg-white/95 backdrop-blur-sm rounded-2xl px-4 py-2 shadow-lg border-2 border-pink-200"
+          className="mt-2 relative rounded-2xl px-4 py-2 shadow-lg"
+          style={{
+            background: 'linear-gradient(135deg, rgba(10,10,46,0.95), rgba(26,26,78,0.95))',
+            border: '2px solid rgba(0,229,255,0.3)',
+            boxShadow: '0 4px 20px rgba(0,229,255,0.15)',
+          }}
           initial={{ opacity: 0, scale: 0.5, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ delay: 0.5, type: 'spring' }}
         >
-          <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-white/95 border-l-2 border-t-2 border-pink-200 transform rotate-45" />
-          <span className="text-sm font-bold text-pink-600 whitespace-nowrap">{message}</span>
+          <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 border-l-2 border-t-2 transform rotate-45"
+            style={{ background: 'rgba(10,10,46,0.95)', borderColor: 'rgba(0,229,255,0.3)' }} />
+          <span className="text-sm font-black whitespace-nowrap" style={{ color: '#00e5ff', textShadow: '0 0 10px rgba(0,229,255,0.3)' }}>
+            {message}
+          </span>
         </motion.div>
       )}
     </motion.div>
@@ -82,20 +96,22 @@ export default function LevelCompleteScreen() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{
-        background: `linear-gradient(135deg, ${chapter.colors.bg1}cc, ${chapter.colors.bg2}cc, ${chapter.colors.bg3}cc)`,
+        background: `linear-gradient(135deg, ${chapter.colors.bg1}ee, ${chapter.colors.bg2}ee, ${chapter.colors.bg3}ee)`,
         backdropFilter: 'blur(12px)',
       }}
     >
-      {/* Confetti */}
+      {/* Confetti - bold neon */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {Array.from({ length: 40 }, (_, i) => (
           <motion.div
             key={i}
-            className="absolute w-3 h-3 rounded-sm"
+            className="absolute w-3 h-3"
             style={{
               left: `${5 + (i * 3) % 90}%`,
               top: '-5%',
-              backgroundColor: ['#ff6b9d', '#ffd43b', '#51cf66', '#339af0', '#cc5de8', '#ff922b'][i % 6],
+              backgroundColor: ['#00e5ff', '#ff3d7f', '#ffd600', '#aa00ff', '#00e676', '#ff6b00'][i % 6],
+              boxShadow: `0 0 6px ${['#00e5ff', '#ff3d7f', '#ffd600', '#aa00ff', '#00e676', '#ff6b00'][i % 6]}66`,
+              borderRadius: i % 2 === 0 ? 0 : '50%',
             }}
             animate={{
               y: [0, '110vh'],
@@ -116,17 +132,21 @@ export default function LevelCompleteScreen() {
       <motion.div
         className="w-full max-w-sm rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden shadow-2xl"
         style={{
-          background: `linear-gradient(135deg, ${chapter.colors.bg1}f0, ${chapter.colors.bg2}f0)`,
+          background: `linear-gradient(135deg, ${chapter.colors.bg1}f5, ${chapter.colors.bg2}f5)`,
           border: `3px solid ${chapter.colors.accent}44`,
-          boxShadow: `0 20px 60px rgba(0,0,0,0.2), 0 0 40px ${chapter.colors.accent}22`,
+          boxShadow: `0 20px 60px rgba(0,0,0,0.4), 0 0 40px ${chapter.colors.accent}22`,
         }}
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 200, damping: 20 }}
       >
+        {/* Inner glow */}
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background: `radial-gradient(ellipse at 50% 30%, ${chapter.colors.accent}08, transparent 60%)` }} />
+
         {/* Character mascot */}
-        <div className="mb-4">
-          <CandyFairy message={charMessage} jumping={stars >= 2} />
+        <div className="relative mb-4">
+          <StormMascot message={charMessage} jumping={stars >= 2} />
         </div>
 
         {/* Trophy */}
@@ -136,8 +156,12 @@ export default function LevelCompleteScreen() {
           animate={{ scale: 1, rotate: 0 }}
           transition={{ type: 'spring', delay: 0.2 }}
         >
-          <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center shadow-lg"
-            style={{ border: '3px solid rgba(255,255,255,0.6)' }}>
+          <div className="w-16 h-16 mx-auto rounded-full flex items-center justify-center shadow-lg"
+            style={{
+              background: 'linear-gradient(135deg, #ff9100, #ff6d00)',
+              border: '3px solid rgba(255,255,255,0.3)',
+              boxShadow: '0 4px 20px rgba(255,145,0,0.3)',
+            }}>
             <Trophy className="w-8 h-8 text-white drop-shadow" />
           </div>
         </motion.div>
@@ -145,18 +169,18 @@ export default function LevelCompleteScreen() {
         {/* Title */}
         <motion.h2
           className="text-2xl font-black mb-1"
-          style={{ color: chapter.colors.accent }}
+          style={{ color: chapter.colors.accent, textShadow: `0 0 15px ${chapter.colors.accent}44` }}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
         >
-          🎉 Level Complete!
+          ⚡ Level Dominated!
         </motion.h2>
 
         <motion.p
-          className="text-sm font-medium mb-4 opacity-60"
+          className="text-sm font-bold mb-4 opacity-40"
           initial={{ opacity: 0 }}
-          animate={{ opacity: 0.6 }}
+          animate={{ opacity: 0.4 }}
           transition={{ delay: 0.4 }}
         >
           {LEVELS.find(l => l.id === level)?.emoji} {LEVELS.find(l => l.id === level)?.name}
@@ -175,7 +199,7 @@ export default function LevelCompleteScreen() {
                 className={`w-14 h-14 transition-all duration-300 ${
                   s <= Math.min(stars, showStars)
                     ? 'text-amber-400 fill-amber-400 drop-shadow-[0_2px_8px_rgba(251,191,36,0.4)]'
-                    : 'text-gray-300/50'
+                    : 'text-gray-600/30'
                 }`}
               />
             </motion.div>
@@ -189,12 +213,14 @@ export default function LevelCompleteScreen() {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6 }}
         >
-          <div className="text-3xl font-black" style={{ color: chapter.colors.accent }}>{score.toLocaleString()}</div>
-          <div className="text-xs opacity-50">
+          <div className="text-3xl font-black" style={{ color: chapter.colors.accent, textShadow: `0 0 15px ${chapter.colors.accent}33` }}>
+            {score.toLocaleString()}
+          </div>
+          <div className="text-xs opacity-30">
             Target: {targetScore.toLocaleString()}
             {isNewHighScore && (
-              <span className="ml-2 text-amber-500 font-bold flex items-center gap-1 justify-center mt-1">
-                <Sparkles className="w-3 h-3" /> New Best!
+              <span className="ml-2 text-amber-400 font-bold flex items-center gap-1 justify-center mt-1">
+                <Flame className="w-3 h-3" /> New Best!
               </span>
             )}
           </div>
@@ -205,7 +231,7 @@ export default function LevelCompleteScreen() {
           <motion.div
             className="mb-5 p-3 rounded-xl text-left"
             style={{
-              background: `${nextChapter.colors.bg1}66`,
+              background: `${nextChapter.colors.bg2}66`,
               border: `1px solid ${nextChapter.colors.accent}33`,
             }}
             initial={{ opacity: 0, y: 10 }}
@@ -214,11 +240,11 @@ export default function LevelCompleteScreen() {
           >
             <div className="flex items-center gap-2 mb-1">
               <span className="text-lg">{nextChapter.emoji}</span>
-              <span className="text-xs font-bold" style={{ color: nextChapter.colors.accent }}>
+              <span className="text-xs font-black" style={{ color: nextChapter.colors.accent }}>
                 Next: Chapter {nextChapter.id} — {nextChapter.name}
               </span>
             </div>
-            <p className="text-[11px] opacity-60 leading-relaxed">
+            <p className="text-[11px] opacity-50 leading-relaxed">
               📖 {nextChapter.storyIntro}
             </p>
           </motion.div>
@@ -236,8 +262,8 @@ export default function LevelCompleteScreen() {
               onClick={nextLevel}
               className="w-full py-3.5 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg"
               style={{
-                background: `linear-gradient(135deg, ${chapter.colors.accent}, ${chapter.colors.bg2})`,
-                boxShadow: `0 4px 15px ${chapter.colors.accent}44`,
+                background: `linear-gradient(135deg, ${chapter.colors.accent}, ${chapter.colors.particle})`,
+                boxShadow: `0 4px 20px ${chapter.colors.accent}44`,
               }}
             >
               Next Level
@@ -247,8 +273,12 @@ export default function LevelCompleteScreen() {
 
           <button
             onClick={retryLevel}
-            className="w-full py-3 rounded-2xl font-bold text-sm bg-white/50 backdrop-blur-sm border-2 flex items-center justify-center gap-2 hover:bg-white/70 transition-all"
-            style={{ color: chapter.colors.accent, borderColor: `${chapter.colors.accent}44` }}
+            className="w-full py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-all"
+            style={{
+              background: `${chapter.colors.bg2}88`,
+              border: `2px solid ${chapter.colors.accent}33`,
+              color: chapter.colors.accent,
+            }}
           >
             <RotateCcw className="w-4 h-4" />
             Play Again
@@ -256,7 +286,7 @@ export default function LevelCompleteScreen() {
 
           <button
             onClick={goToMenu}
-            className="w-full py-2.5 rounded-xl font-medium text-xs opacity-50 hover:opacity-80 flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 rounded-xl font-bold text-xs opacity-30 hover:opacity-60 flex items-center justify-center gap-2 transition-colors"
           >
             <Home className="w-3.5 h-3.5" />
             Level Select

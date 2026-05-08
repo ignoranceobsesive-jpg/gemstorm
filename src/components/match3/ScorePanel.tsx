@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { useGameStore } from '@/game/match3/store';
-import { LEVELS, getChapterForLevel, getCharacterMessage } from '@/game/match3/types';
+import { LEVELS, getChapterForLevel } from '@/game/match3/types';
 import { motion } from 'framer-motion';
-import { ArrowLeft, RotateCcw, Target, Trophy, Sparkles, Volume2, VolumeX, Music, Music2 } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Target, Trophy, Zap, Volume2, VolumeX, Music, Music2, Flame, Skull } from 'lucide-react';
 
 export default function ScorePanel() {
   const score = useGameStore(s => s.score);
@@ -19,27 +19,45 @@ export default function ScorePanel() {
   const toggleSfx = useGameStore(s => s.toggleSfx);
   const goToMenu = useGameStore(s => s.goToMenu);
   const retryLevel = useGameStore(s => s.retryLevel);
-  const setCharacterMessage = useGameStore(s => s.setCharacterMessage);
 
   const levelDef = LEVELS.find(l => l.id === level);
   const chapter = getChapterForLevel(level);
   const progress = Math.min(score / targetScore, 1);
   const isLowMoves = movesLeft <= 5;
 
+  // Use score as key for progress bar animation
+  const pulseKey = score;
+
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div
+      className="flex flex-col gap-3 p-3 h-full relative overflow-hidden"
+      style={{
+        background: `linear-gradient(180deg, ${chapter.colors.bg1} 0%, ${chapter.colors.bg2}ee 40%, ${chapter.colors.bg1} 100%)`,
+      }}
+    >
+      {/* Ambient glow effects */}
+      <div className="absolute top-0 left-0 w-full h-32 pointer-events-none"
+        style={{ background: `radial-gradient(ellipse at 50% 0%, ${chapter.colors.accent}15, transparent 70%)` }} />
+      <div className="absolute bottom-0 left-0 w-full h-20 pointer-events-none"
+        style={{ background: `radial-gradient(ellipse at 50% 100%, ${chapter.colors.accent}10, transparent 70%)` }} />
+
       {/* Top bar */}
-      <div className="flex items-center justify-between">
+      <div className="relative flex items-center justify-between">
         <button
           onClick={goToMenu}
-          className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-sm hover:bg-white/30 border flex items-center justify-center transition-all shadow-sm"
-          style={{ borderColor: `${chapter.colors.accent}33` }}
+          className="w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+          style={{
+            background: `${chapter.colors.accent}15`,
+            border: `1px solid ${chapter.colors.accent}33`,
+            color: chapter.colors.accent,
+            boxShadow: `0 0 12px ${chapter.colors.accent}11`,
+          }}
         >
-          <ArrowLeft className="w-4 h-4" style={{ color: chapter.colors.accent }} />
+          <ArrowLeft className="w-4 h-4" />
         </button>
         <div className="text-center">
-          <div className="text-[9px] font-bold uppercase tracking-widest opacity-50" style={{ color: chapter.colors.accent }}>
-            Level {level}
+          <div className="text-[8px] font-black uppercase tracking-[0.2em] opacity-40" style={{ color: chapter.colors.accent }}>
+            LVL {level}
           </div>
           <div className="text-xs font-black" style={{ color: chapter.colors.accent }}>
             {levelDef?.emoji} {levelDef?.name}
@@ -47,116 +65,284 @@ export default function ScorePanel() {
         </div>
         <button
           onClick={retryLevel}
-          className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-sm hover:bg-white/30 border flex items-center justify-center transition-all shadow-sm"
-          style={{ borderColor: `${chapter.colors.accent}33` }}
+          className="w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-110 active:scale-95"
+          style={{
+            background: `${chapter.colors.accent}15`,
+            border: `1px solid ${chapter.colors.accent}33`,
+            color: chapter.colors.accent,
+            boxShadow: `0 0 12px ${chapter.colors.accent}11`,
+          }}
         >
-          <RotateCcw className="w-4 h-4" style={{ color: chapter.colors.accent }} />
+          <RotateCcw className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Progress section */}
-      <div className="rounded-2xl p-3 backdrop-blur-sm" style={{ background: `${chapter.colors.bg1}88`, border: `1px solid ${chapter.colors.accent}22` }}>
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-1">
-            <Target className="w-3.5 h-3.5" style={{ color: chapter.colors.accent }} />
-            <span className="text-[9px] font-bold uppercase tracking-wide opacity-50">Progress</span>
-          </div>
-          <span className="text-[10px] font-black opacity-70">
-            {score.toLocaleString()} / {targetScore.toLocaleString()}
-          </span>
-        </div>
-        <div className="h-4 rounded-full overflow-hidden" style={{ background: `${chapter.colors.accent}15`, border: `1px solid ${chapter.colors.accent}11` }}>
+      {/* ─── PROGRESS BAR - Hero element ─── */}
+      <div
+        className="relative rounded-2xl p-4 overflow-hidden"
+        style={{
+          background: `linear-gradient(135deg, ${chapter.colors.bg2}cc, ${chapter.colors.bg1}cc)`,
+          border: `2px solid ${chapter.colors.accent}33`,
+          boxShadow: `0 0 20px ${chapter.colors.accent}15, inset 0 0 30px ${chapter.colors.accent}08`,
+        }}
+      >
+        {/* Scan line effect */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
           <motion.div
-            className="h-full rounded-full relative overflow-hidden"
+            className="absolute w-full h-1 opacity-20"
+            style={{ background: `linear-gradient(90deg, transparent, ${chapter.colors.accent}, transparent)` }}
+            animate={{ top: ['-10%', '110%'] }}
+            transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
+          />
+        </div>
+
+        <div className="relative flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <Target className="w-4 h-4" style={{ color: chapter.colors.accent }} />
+            <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: `${chapter.colors.accent}88` }}>Mission</span>
+          </div>
+          <div className="text-right">
+            <span className="text-sm font-black" style={{ color: chapter.colors.accent }}>
+              {score.toLocaleString()}
+            </span>
+            <span className="text-[10px] opacity-30" style={{ color: chapter.colors.accent }}>
+              {' '}/ {targetScore.toLocaleString()}
+            </span>
+          </div>
+        </div>
+
+        {/* The actual progress bar */}
+        <div
+          className="relative h-5 rounded-xl overflow-hidden"
+          style={{
+            background: `${chapter.colors.accent}0a`,
+            border: `1px solid ${chapter.colors.accent}22`,
+            boxShadow: `inset 0 2px 6px rgba(0,0,0,0.3)`,
+          }}
+        >
+          {/* Filled portion */}
+          <motion.div
+            className="absolute inset-y-0 left-0 rounded-xl"
             style={{
               background: progress >= 1
-                ? 'linear-gradient(90deg, #34d399, #10b981)'
-                : `linear-gradient(90deg, ${chapter.colors.accent}, ${chapter.colors.bg2})`,
-              boxShadow: progress >= 1 ? '0 0 12px rgba(16,185,129,0.3)' : `0 0 12px ${chapter.colors.accent}33`,
+                ? `linear-gradient(90deg, #00e676, #69f0ae, #00e676)`
+                : `linear-gradient(90deg, ${chapter.colors.accent}cc, ${chapter.colors.accent}, ${chapter.colors.particle}aa)`,
+              boxShadow: progress >= 1
+                ? '0 0 20px rgba(0,230,118,0.4), 0 0 40px rgba(0,230,118,0.15)'
+                : `0 0 16px ${chapter.colors.accent}55, 0 0 30px ${chapter.colors.accent}22`,
             }}
             initial={{ width: 0 }}
-            animate={{ width: `${progress * 100}%` }}
-            transition={{ type: 'spring', stiffness: 80, damping: 12 }}
+            animate={{ width: `${Math.max(progress * 100, 2)}%` }}
+            key={pulseKey}
+            transition={{ type: 'spring', stiffness: 60, damping: 12 }}
           >
+            {/* Inner shine */}
             <div
-              className="absolute inset-0"
-              style={{
-                background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent)',
-                animation: 'shimmer 2s infinite',
-              }}
+              className="absolute inset-x-0 top-0 h-[45%] rounded-t-xl"
+              style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.35), transparent)' }}
             />
+            {/* Moving light streak */}
+            <motion.div
+              className="absolute inset-y-0 w-20"
+              style={{
+                background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent)`,
+              }}
+              animate={{ x: ['-100px', '500px'] }}
+              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut', repeatDelay: 1 }}
+            />
+            {/* Percentage text */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-[9px] font-black text-white/80 drop-shadow-md">
+                {Math.floor(progress * 100)}%
+              </span>
+            </div>
+          </motion.div>
+
+          {/* Tick marks */}
+          <div className="absolute inset-0 flex items-center">
+            {[0.25, 0.5, 0.75].map(tick => (
+              <div
+                key={tick}
+                className="absolute top-0 bottom-0 w-px opacity-20"
+                style={{ left: `${tick * 100}%`, background: chapter.colors.accent }}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Stars indicator below progress */}
+        <div className="flex items-center justify-between mt-2">
+          <div className="flex gap-1">
+            {[1, 2, 3].map(s => {
+              const threshold = s === 1 ? 1 : s === 2 ? 1.5 : 2;
+              const filled = score >= targetScore * threshold;
+              return (
+                <motion.div
+                  key={s}
+                  className="w-4 h-4 flex items-center justify-center"
+                  animate={filled ? { scale: [1, 1.2, 1] } : {}}
+                  transition={{ duration: 0.4, repeat: filled ? 1 : 0 }}
+                >
+                  <span style={{ fontSize: 12, opacity: filled ? 1 : 0.2, filter: filled ? `drop-shadow(0 0 4px ${chapter.colors.accent})` : 'none' }}>
+                    ⭐
+                  </span>
+                </motion.div>
+              );
+            })}
+          </div>
+          <span className="text-[8px] font-bold uppercase tracking-wider opacity-30" style={{ color: chapter.colors.accent }}>
+            {progress >= 1 ? '✓ COMPLETE' : 'IN PROGRESS'}
+          </span>
+        </div>
+      </div>
+
+      {/* ─── STATS ROW ─── */}
+      <div className="grid grid-cols-2 gap-2">
+        {/* Moves card */}
+        <motion.div
+          className="relative rounded-2xl p-3 text-center overflow-hidden"
+          style={{
+            background: `linear-gradient(145deg, ${chapter.colors.bg2}cc, ${chapter.colors.bg1}cc)`,
+            border: isLowMoves ? `2px solid #ff174488` : `2px solid ${chapter.colors.accent}22`,
+            boxShadow: isLowMoves ? '0 0 20px rgba(255,23,68,0.2)' : `0 0 12px ${chapter.colors.accent}08`,
+          }}
+          animate={isLowMoves ? { scale: [1, 1.02, 1] } : {}}
+          transition={{ duration: 0.5, repeat: isLowMoves ? Infinity : 0 }}
+        >
+          {isLowMoves && (
+            <div className="absolute inset-0 pointer-events-none"
+              style={{ background: 'radial-gradient(circle at 50% 50%, rgba(255,23,68,0.1), transparent 70%)' }} />
+          )}
+          <div className="relative">
+            <div className="text-[8px] font-black uppercase tracking-[0.2em] mb-1" style={{ color: isLowMoves ? '#ff1744' : `${chapter.colors.accent}66` }}>
+              {isLowMoves ? <Skull className="w-3 h-3 inline mr-1" /> : <Zap className="w-3 h-3 inline mr-1" />}
+              Moves
+            </div>
+            <div
+              className="text-4xl font-black leading-none"
+              style={{
+                color: isLowMoves ? '#ff1744' : chapter.colors.accent,
+                textShadow: isLowMoves ? '0 0 20px rgba(255,23,68,0.4)' : `0 0 15px ${chapter.colors.accent}33`,
+              }}
+            >
+              {movesLeft}
+            </div>
+            {isLowMoves && (
+              <motion.div
+                className="text-[8px] font-black text-red-400 mt-1"
+                animate={{ opacity: [0.5, 1, 0.5] }}
+                transition={{ duration: 0.8, repeat: Infinity }}
+              >
+                ⚠️ DANGER!
+              </motion.div>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Combo card */}
+        <div
+          className="relative rounded-2xl p-3 text-center overflow-hidden"
+          style={{
+            background: `linear-gradient(145deg, ${chapter.colors.bg2}cc, ${chapter.colors.bg1}cc)`,
+            border: combo >= 2 ? `2px solid #ff910088` : `2px solid ${chapter.colors.accent}22`,
+            boxShadow: combo >= 2 ? '0 0 20px rgba(255,145,0,0.2)' : `0 0 12px ${chapter.colors.accent}08`,
+          }}
+        >
+          {combo >= 2 && (
+            <div className="absolute inset-0 pointer-events-none"
+              style={{ background: 'radial-gradient(circle at 50% 50%, rgba(255,145,0,0.08), transparent 70%)' }} />
+          )}
+          <div className="relative">
+            <div className="text-[8px] font-black uppercase tracking-[0.2em] mb-1" style={{ color: combo >= 2 ? '#ff9100' : `${chapter.colors.accent}66` }}>
+              <Flame className="w-3 h-3 inline mr-1" />
+              Combo
+            </div>
+            <div
+              className="text-4xl font-black leading-none"
+              style={{
+                color: combo >= 3 ? '#ff9100' : combo >= 2 ? '#ffab00' : `${chapter.colors.accent}33`,
+                textShadow: combo >= 2 ? '0 0 20px rgba(255,145,0,0.4)' : 'none',
+              }}
+            >
+              {combo > 0 ? `×${combo}` : '—'}
+            </div>
+            {combo >= 2 && (
+              <motion.div
+                className="text-[8px] font-black mt-1"
+                style={{ color: '#ff9100' }}
+                animate={{ opacity: [0.6, 1, 0.6] }}
+                transition={{ duration: 0.6, repeat: Infinity }}
+              >
+                🔥 {combo >= 4 ? 'MEGA!' : combo >= 3 ? 'SUPER!' : 'NICE!'}
+              </motion.div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ─── SCORE DISPLAY ─── */}
+      <div
+        className="relative rounded-2xl p-4 text-center overflow-hidden"
+        style={{
+          background: `linear-gradient(135deg, ${chapter.colors.bg2}ee, ${chapter.colors.bg1}ee)`,
+          border: `2px solid ${chapter.colors.accent}33`,
+          boxShadow: `0 0 25px ${chapter.colors.accent}15, inset 0 0 20px ${chapter.colors.accent}08`,
+        }}
+      >
+        {/* Animated border glow */}
+        <motion.div
+          className="absolute inset-0 rounded-2xl pointer-events-none"
+          style={{ boxShadow: `inset 0 0 15px ${chapter.colors.accent}10` }}
+          animate={{ boxShadow: [`inset 0 0 15px ${chapter.colors.accent}10`, `inset 0 0 25px ${chapter.colors.accent}20`, `inset 0 0 15px ${chapter.colors.accent}10`] }}
+          transition={{ duration: 2, repeat: Infinity }}
+        />
+        <div className="relative">
+          <div className="flex items-center justify-center gap-2 mb-2">
+            <Trophy className="w-4 h-4" style={{ color: '#ffd600' }} />
+            <span className="text-[8px] font-black uppercase tracking-[0.2em]" style={{ color: `${chapter.colors.accent}66` }}>Score</span>
+          </div>
+          <motion.div
+            className="text-4xl font-black"
+            style={{
+              color: chapter.colors.accent,
+              textShadow: `0 0 20px ${chapter.colors.accent}44, 0 0 40px ${chapter.colors.accent}22`,
+            }}
+            key={score}
+            initial={{ scale: 1.3, textShadow: `0 0 30px ${chapter.colors.accent}66` }}
+            animate={{ scale: 1, textShadow: `0 0 20px ${chapter.colors.accent}44, 0 0 40px ${chapter.colors.accent}22` }}
+            transition={{ duration: 0.4, type: 'spring' }}
+          >
+            {score.toLocaleString()}
           </motion.div>
         </div>
       </div>
 
-      {/* Stats cards */}
-      <div className="grid grid-cols-2 gap-2">
-        {/* Moves */}
-        <motion.div
-          className={`rounded-2xl p-3 text-center backdrop-blur-sm ${
-            isLowMoves ? 'bg-red-500/15' : ''
-          }`}
-          style={{
-            background: isLowMoves ? undefined : `${chapter.colors.bg1}88`,
-            border: isLowMoves ? '2px solid rgba(239,68,68,0.4)' : `1px solid ${chapter.colors.accent}22`,
-          }}
-          animate={isLowMoves ? { scale: [1, 1.02, 1] } : {}}
-          transition={{ duration: 0.6, repeat: isLowMoves ? Infinity : 0 }}
-        >
-          <div className="text-[9px] font-bold uppercase tracking-widest opacity-40 mb-0.5">Moves</div>
-          <div className={`text-3xl font-black leading-none ${isLowMoves ? 'text-red-500' : ''}`} style={!isLowMoves ? { color: chapter.colors.accent } : undefined}>
-            {movesLeft}
-          </div>
-          {isLowMoves && <div className="text-[9px] text-red-400 font-bold mt-0.5">😰 Running out!</div>}
-        </motion.div>
-
-        {/* Combo */}
-        <div
-          className={`rounded-2xl p-3 text-center backdrop-blur-sm ${combo >= 2 ? 'bg-amber-500/10' : ''}`}
-          style={{
-            background: combo < 2 ? `${chapter.colors.bg1}88` : undefined,
-            border: combo >= 2 ? '2px solid rgba(251,191,36,0.4)' : `1px solid ${chapter.colors.accent}22`,
-          }}
-        >
-          <div className="text-[9px] font-bold uppercase tracking-widest opacity-40 mb-0.5">Combo</div>
-          <div className={`text-3xl font-black leading-none ${combo >= 3 ? 'text-amber-500' : combo >= 2 ? 'text-orange-500' : 'opacity-30'}`} style={combo < 2 ? { color: chapter.colors.accent } : undefined}>
-            {combo > 0 ? `×${combo}` : '—'}
-          </div>
-          {combo >= 2 && (
-            <div className="text-[9px] text-amber-500 font-bold mt-0.5 flex items-center justify-center gap-0.5">
-              <Sparkles className="w-3 h-3" /> Sweet!
-            </div>
-          )}
+      {/* ─── SEASON INDICATOR ─── */}
+      <div
+        className="rounded-xl p-2.5 text-center"
+        style={{
+          background: `${chapter.colors.accent}0a`,
+          border: `1px solid ${chapter.colors.accent}18`,
+        }}
+      >
+        <div className="flex items-center justify-center gap-2">
+          <span className="text-sm">{chapter.emoji}</span>
+          <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: `${chapter.colors.accent}66` }}>
+            {chapter.name}
+          </span>
         </div>
       </div>
 
-      {/* Score */}
-      <div className="rounded-2xl p-4 text-center backdrop-blur-sm" style={{ background: `${chapter.colors.bg1}aa`, border: `2px solid ${chapter.colors.accent}33` }}>
-        <div className="flex items-center justify-center gap-1 mb-2">
-          <Trophy className="w-4 h-4 text-amber-500" />
-          <span className="text-[9px] font-bold uppercase tracking-widest opacity-40">Score</span>
-        </div>
-        <motion.div
-          className="text-4xl font-black"
-          style={{ color: chapter.colors.accent }}
-          key={score}
-          initial={{ scale: 1.3 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 0.4, type: 'spring' }}
-        >
-          {score.toLocaleString()}
-        </motion.div>
-      </div>
-
-      {/* Music & SFX toggles */}
+      {/* ─── CONTROLS ─── */}
       <div className="flex gap-2">
         <button
           onClick={toggleMusic}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10px] font-bold transition-all backdrop-blur-sm"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98]"
           style={{
-            background: musicEnabled ? `${chapter.colors.accent}22` : `${chapter.colors.bg1}44`,
-            border: `1px solid ${musicEnabled ? chapter.colors.accent : 'transparent'}44`,
-            color: musicEnabled ? chapter.colors.accent : 'rgba(150,150,150,0.5)',
+            background: musicEnabled ? `${chapter.colors.accent}18` : `${chapter.colors.bg2}88`,
+            border: `1px solid ${musicEnabled ? `${chapter.colors.accent}33` : 'transparent'}`,
+            color: musicEnabled ? chapter.colors.accent : `${chapter.colors.accent}33`,
+            boxShadow: musicEnabled ? `0 0 10px ${chapter.colors.accent}11` : 'none',
           }}
         >
           {musicEnabled ? <Music2 className="w-3 h-3" /> : <Music className="w-3 h-3" />}
@@ -164,22 +350,29 @@ export default function ScorePanel() {
         </button>
         <button
           onClick={toggleSfx}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10px] font-bold transition-all backdrop-blur-sm"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98]"
           style={{
-            background: sfxEnabled ? `${chapter.colors.accent}22` : `${chapter.colors.bg1}44`,
-            border: `1px solid ${sfxEnabled ? chapter.colors.accent : 'transparent'}44`,
-            color: sfxEnabled ? chapter.colors.accent : 'rgba(150,150,150,0.5)',
+            background: sfxEnabled ? `${chapter.colors.accent}18` : `${chapter.colors.bg2}88`,
+            border: `1px solid ${sfxEnabled ? `${chapter.colors.accent}33` : 'transparent'}`,
+            color: sfxEnabled ? chapter.colors.accent : `${chapter.colors.accent}33`,
+            boxShadow: sfxEnabled ? `0 0 10px ${chapter.colors.accent}11` : 'none',
           }}
         >
           {sfxEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
-          {sfxEnabled ? 'SFX ON' : 'SFX OFF'}
+          SFX
         </button>
       </div>
 
       {/* Help text */}
-      <div className="rounded-xl p-2.5" style={{ background: `${chapter.colors.accent}0a`, border: `1px solid ${chapter.colors.accent}11` }}>
-        <p className="text-[10px] text-center leading-relaxed font-medium opacity-50" style={{ color: chapter.colors.accent }}>
-          🍭 Swipe or tap to swap! &nbsp;·&nbsp; 4→💣 &nbsp;·&nbsp; 5→🌈
+      <div
+        className="rounded-xl p-2.5 text-center"
+        style={{
+          background: `${chapter.colors.accent}06`,
+          border: `1px solid ${chapter.colors.accent}11`,
+        }}
+      >
+        <p className="text-[9px] font-bold leading-relaxed uppercase tracking-wide" style={{ color: `${chapter.colors.accent}55` }}>
+          ⚡ Swipe to swap · 4→💣 · 5→🌈 · Cross→✦
         </p>
       </div>
     </div>
