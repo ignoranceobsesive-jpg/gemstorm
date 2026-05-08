@@ -1,31 +1,30 @@
 ---
-Task ID: 1
+Task ID: 1-8
 Agent: Main
-Task: Build GEMSTORM - A match-3 puzzle game (like Candy Crush but unique)
+Task: Massive GEMSTORM upgrade - seasonal backgrounds, rain/weather, music, swipe, 100 levels, character, story
 
 Work Log:
-- Created game types and constants (6 gem types, 10 levels, special gem types)
-- Built complete Zustand game store with match-3 logic (board generation, match detection, special gems, cascading, scoring, shuffling)
-- Built GameBoard component with responsive sizing, animated gems, particles, score popups
-- Built ScorePanel with progress bar, moves counter, combo display
-- Built LevelSelect with 10 levels, star ratings, high scores, lock/unlock system
-- Built LevelCompleteScreen with star animation, score display, next level navigation
-- Built GameOverScreen with progress display and retry options
-- Built TitleScreen with animated background, PLAY button flow
-- Updated page.tsx with proper game flow (menu → levelSelect → playing → levelComplete/gameOver)
-- Added shuffle board logic for no-moves scenario
-- Added shuffle notification overlay
-- Fixed hydration mismatch by using deterministic pseudo-random values
-- Clean lint, all features tested and working
+- Expanded types.ts to 100 levels across 10 seasonal chapters (Spring, Summer, Rainy, Autumn, Winter, Neon, Candy, Crystal, Mystic, Cosmic)
+- Added Chapter type with season-specific colors, story intro/outro, emoji
+- Added WeatherParticle type for rain, snow, leaves, petals, sparks, stars, neon, crystals, magic, cosmic particles
+- Added character message system with categories: levelStart, combo, lowMoves, levelComplete, gameOver, shuffle, hint
+- Created sound.ts with Web Audio API: 12+ synthesized SFX + procedural background music system with season-specific scales
+- Updated store.ts: added swapCells action for swipe, musicEnabled/sfxEnabled toggles, season tracking, character messages
+- Rebuilt GameBoard.tsx: swipe/drag mechanics via pointer events, SeasonBackground with animated weather particles (rain, snow, leaves, etc.), vibrant multi-color gradient backgrounds per season, character bubble messages
+- Rebuilt LevelSelect.tsx: scrollable vertical map with 10 chapters, floating SVG clouds, star particles, chapter headers with story snippets, alternating zigzag level nodes, scroll hint
+- Upgraded TitleScreen.tsx: vibrant cosmic gradient background, animated star field, floating particles (petals/sparks/stars/magic/cosmic), music toggle, 10 season preview cards
+- Upgraded LevelCompleteScreen.tsx: Candy Fairy character with speech bubble, confetti, chapter-specific colors, story snippet for next chapter transition, jumping animation
+- Upgraded GameOverScreen.tsx: Candy Fairy character with encouragement, chapter-themed colors
+- Upgraded ScorePanel.tsx: chapter-themed colors throughout, music/SFX toggle buttons, vibrant gradients
+- Updated page.tsx: removed hardcoded pastel background, game screen uses season background from GameBoard
+- Updated globals.css: colorful scrollbar, rain/snow/leaf/neon/crystal/cosmic CSS animations, touch-action for swipe grid
 
 Stage Summary:
-- Complete match-3 puzzle game "GEMSTORM" built from scratch
-- 6 gem types with unique colors and gradients
-- Special gems: Bomb (4-match), Lightning (4-vertical), Cross (L/T shape), Rainbow (5-match)
-- 10 levels with progressive difficulty
-- Combo/cascade system with score multipliers
-- Particle effects, screen shake, score popups
-- Board shuffle when no moves available
-- Star rating system (1-3 stars based on score vs target)
-- Responsive design (mobile + desktop)
-- All lint checks pass, preview verified working
+- 100 levels across 10 unique seasonal chapters with distinct visual themes
+- Swipe/drag mechanics for mobile-friendly candy swapping
+- Synthesized background music with season-specific scales and chord progressions
+- Weather/season particle systems (rain, snow, leaves, petals, neon sparks, crystals, magic, cosmic)
+- NEVER blank/single-color backgrounds - all screens use vibrant multi-gradient themes
+- Candy Fairy character with contextual messages
+- Story narrative between chapters
+- Scrollable level map with clouds, stars, and parallax effects

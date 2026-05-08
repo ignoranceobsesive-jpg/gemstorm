@@ -4,8 +4,9 @@ import {
   ScorePopup, Particle, BOARD_SIZE, NUM_GEM_TYPES,
   BASE_SCORE, COMBO_MULTIPLIER, LEVELS, LevelDef,
   BOMB_BONUS, LIGHTNING_BONUS, CROSS_BONUS, RAINBOW_BONUS,
-  GEM_COLORS,
+  GEM_COLORS, getChapterForLevel, CHAPTERS,
 } from './types';
+import { playSwap, playMatch, playBomb, playLightning, playRainbow, playCross, playCombo, playShuffle, playInvalidSwap, playLevelComplete, playGameOver, startMusic, stopMusic, changeMusicSeason, playClick } from './sound';
 
 let nextId = 0;
 function uid(): string { return `c${++nextId}`; }
@@ -36,7 +37,6 @@ function generateBoard(): Cell[] {
   for (let r = 0; r < BOARD_SIZE; r++) {
     for (let c = 0; c < BOARD_SIZE; c++) {
       let type = randGemType();
-      // Avoid creating initial matches of 3+
       let attempts = 0;
       while (attempts < 50 && hasInitialMatch(board, r, c, type)) {
         type = randGemType();
@@ -49,13 +49,11 @@ function generateBoard(): Cell[] {
 }
 
 function hasInitialMatch(board: Cell[], row: number, col: number, type: GemType): boolean {
-  // Check horizontal (look left)
   if (col >= 2) {
     const c1 = board.find(c => c.row === row && c.col === col - 1);
     const c2 = board.find(c => c.row === row && c.col === col - 2);
     if (c1?.type === type && c2?.type === type) return true;
   }
-  // Check vertical (look up)
   if (row >= 2) {
     const c1 = board.find(c => c.row === row - 1 && c.col === col);
     const c2 = board.find(c => c.row === row - 2 && c.col === col);
@@ -76,7 +74,6 @@ function getRowCol(index: number): [number, number] {
 function findMatches(board: Cell[]): MatchGroup[] {
   const matches: MatchGroup[] = [];
 
-  // Horizontal matches
   for (let r = 0; r < BOARD_SIZE; r++) {
     let runStart = 0;
     for (let c = 1; c <= BOARD_SIZE; c++) {
@@ -93,7 +90,6 @@ function findMatches(board: Cell[]): MatchGroup[] {
     }
   }
 
-  // Vertical matches
   for (let c = 0; c < BOARD_SIZE; c++) {
     let runStart = 0;
     for (let r = 1; r <= BOARD_SIZE; r++) {
@@ -116,14 +112,6 @@ function findMatches(board: Cell[]): MatchGroup[] {
 // ─── Special Gem Creation Logic ───────────────────────────────────
 function determineSpecials(matches: MatchGroup[], board: Cell[]): Map<number, SpecialType> {
   const specials = new Map<number, SpecialType>();
-
-  // Merge overlapping matches
-  const matchedCells = new Set<number>();
-  for (const m of matches) {
-    for (const i of m.cells) matchedCells.add(i);
-  }
-
-  // Check for cross/L/T patterns
   const hMatches = matches.filter(m => m.isHorizontal);
   const vMatches = matches.filter(m => !m.isHorizontal);
 
@@ -136,24 +124,16 @@ function determineSpecials(matches: MatchGroup[], board: Cell[]): Map<number, Sp
     }
   }
 
-  // Check for 5+ in a row → rainbow
   for (const m of matches) {
     if (m.length >= 5) {
-      // Place at center of match
       const centerIdx = m.cells[Math.floor(m.cells.length / 2)];
-      if (!specials.has(centerIdx)) {
-        specials.set(centerIdx, 'rainbow');
-      } else {
-        // If already cross, upgrade to rainbow
-        specials.set(centerIdx, 'rainbow');
-      }
+      specials.set(centerIdx, 'rainbow');
     }
   }
 
-  // Check for 4 in a row → lightning (vertical) or bomb (horizontal)
   for (const m of matches) {
     if (m.length === 4) {
-      const centerIdx = m.cells[1]; // second cell
+      const centerIdx = m.cells[1];
       if (!specials.has(centerIdx)) {
         specials.set(centerIdx, m.isHorizontal ? 'bomb' : 'lightning');
       }
@@ -176,7 +156,6 @@ function activateSpecial(
 
   switch (cell.special) {
     case 'bomb': {
-      // Explode 3x3 area
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
           const nr = row + dr;
@@ -189,13 +168,11 @@ function activateSpecial(
       break;
     }
     case 'lightning': {
-      // Clear entire row AND column
       for (let c = 0; c < BOARD_SIZE; c++) additionalMatched.add(idx(row, c));
       for (let r = 0; r < BOARD_SIZE; r++) additionalMatched.add(idx(r, col));
       break;
     }
     case 'cross': {
-      // Clear cross pattern (5 cells up/down/left/right)
       for (let d = -2; d <= 2; d++) {
         if (row + d >= 0 && row + d < BOARD_SIZE) additionalMatched.add(idx(row + d, col));
         if (col + d >= 0 && col + d < BOARD_SIZE) additionalMatched.add(idx(row, col + d));
@@ -203,7 +180,6 @@ function activateSpecial(
       break;
     }
     case 'rainbow': {
-      // Remove all gems of a random type (or the most common type)
       const targetType = cell.type;
       for (let i = 0; i < board.length; i++) {
         if (board[i].type === targetType) {
@@ -217,7 +193,6 @@ function activateSpecial(
 
 // ─── Store Interface ──────────────────────────────────────────────
 interface GameState {
-  // Core state
   board: Cell[];
   phase: GamePhase;
   level: number;
@@ -226,27 +201,25 @@ interface GameState {
   targetScore: number;
   combo: number;
   totalStars: number;
-  levelStars: Record<number, number>;  // level -> stars earned
+  levelStars: Record<number, number>;
   maxLevelUnlocked: number;
   highScores: Record<number, number>;
-
-  // Selection
   selectedCell: number | null;
-
-  // Animation
   scorePopups: ScorePopup[];
   particles: Particle[];
   screenShake: boolean;
   lastMatchedIndices: number[];
   shuffleNotification: boolean;
-
-  // Hint
   hintCells: number[] | null;
   hintTimer: number;
+  currentSeason: string;
+  characterMessage: string | null;
+  musicEnabled: boolean;
+  sfxEnabled: boolean;
 
-  // Actions
   startLevel: (levelId: number) => void;
   selectCell: (index: number) => void;
+  swapCells: (fromIndex: number, toIndex: number) => void;
   resetGame: () => void;
   goToMenu: () => void;
   goToTitle: () => void;
@@ -254,8 +227,10 @@ interface GameState {
   retryLevel: () => void;
   clearPopups: () => void;
   updateParticles: () => void;
+  setCharacterMessage: (msg: string | null) => void;
+  toggleMusic: () => void;
+  toggleSfx: () => void;
 
-  // Internal
   processMatches: () => boolean;
   removeMatchedAndDrop: () => void;
   applyGravity: () => void;
@@ -264,50 +239,45 @@ interface GameState {
 }
 
 export const useGameStore = create<GameState>((set, get) => {
-  // ─── Process all current matches ──────────────────────────────
   function processMatches(): boolean {
-    const { board, combo } = get();
+    const { board, combo, sfxEnabled } = get();
     const matches = findMatches(board);
 
     if (matches.length === 0) {
-      // No more matches - reset combo
       set({ combo: 0 });
       return false;
     }
 
-    // Determine specials
     const specials = determineSpecials(matches, board);
-
-    // Collect all matched cells
     const matchedSet = new Set<number>();
     for (const m of matches) {
       for (const i of m.cells) matchedSet.add(i);
     }
 
-    // Activate specials from matched cells
     const additionalMatched = new Set<number>();
     for (const i of matchedSet) {
       if (board[i].special !== 'none') {
         activateSpecial(i, board, additionalMatched);
+        if (sfxEnabled) {
+          if (board[i].special === 'bomb') playBomb();
+          else if (board[i].special === 'lightning') playLightning();
+          else if (board[i].special === 'rainbow') playRainbow();
+          else if (board[i].special === 'cross') playCross();
+        }
       }
     }
-    // Also activate specials that were triggered by special activations (chain reaction)
     for (const i of additionalMatched) {
       if (board[i].special !== 'none' && !matchedSet.has(i)) {
         activateSpecial(i, board, additionalMatched);
       }
     }
 
-    // Combine all matched
     const allMatched = new Set([...matchedSet, ...additionalMatched]);
-
-    // Calculate score
     const newCombo = combo + 1;
     const matchedCount = allMatched.size;
     let scoreGain = matchedCount * BASE_SCORE;
     scoreGain = Math.floor(scoreGain * (1 + (newCombo - 1) * COMBO_MULTIPLIER));
 
-    // Add special bonuses
     for (const i of matchedSet) {
       const s = specials.get(i);
       if (s === 'bomb') scoreGain += BOMB_BONUS;
@@ -316,7 +286,6 @@ export const useGameStore = create<GameState>((set, get) => {
       else if (s === 'rainbow') scoreGain += RAINBOW_BONUS;
     }
 
-    // Create score popups
     const popups: ScorePopup[] = [];
     if (allMatched.size > 0) {
       const avgIdx = [...allMatched].reduce((a, b) => a + b, 0) / allMatched.size;
@@ -330,7 +299,6 @@ export const useGameStore = create<GameState>((set, get) => {
       });
     }
 
-    // Create particles
     const newParticles: Particle[] = [];
     for (const i of allMatched) {
       const [r, c] = getRowCol(i);
@@ -352,7 +320,11 @@ export const useGameStore = create<GameState>((set, get) => {
       }
     }
 
-    // Mark matched cells and place specials
+    if (sfxEnabled) {
+      playMatch(newCombo);
+      if (newCombo >= 2) playCombo(newCombo);
+    }
+
     const newBoard = [...board];
     const specialPlacements: Map<number, { type: GemType; special: SpecialType }> = new Map();
 
@@ -365,7 +337,6 @@ export const useGameStore = create<GameState>((set, get) => {
       }
     }
 
-    // Mark all matched cells
     for (const i of allMatched) {
       newBoard[i] = { ...newBoard[i], isMatched: true };
     }
@@ -381,7 +352,6 @@ export const useGameStore = create<GameState>((set, get) => {
       phase: 'animating',
     }));
 
-    // After animation delay, remove matched and drop
     setTimeout(() => {
       removeMatchedAndDrop(specialPlacements);
     }, 300);
@@ -395,7 +365,6 @@ export const useGameStore = create<GameState>((set, get) => {
     const { board } = get();
     const newBoard = board.map(c => ({ ...c }));
 
-    // Remove matched cells (set to null)
     for (let i = 0; i < newBoard.length; i++) {
       if (newBoard[i].isMatched) {
         newBoard[i].type = null;
@@ -404,7 +373,6 @@ export const useGameStore = create<GameState>((set, get) => {
       }
     }
 
-    // Place specials before dropping (at their original position)
     if (specialPlacements) {
       for (const [idx, spec] of specialPlacements) {
         if (newBoard[idx].type === null) {
@@ -414,9 +382,7 @@ export const useGameStore = create<GameState>((set, get) => {
       }
     }
 
-    // Apply gravity
     for (let c = 0; c < BOARD_SIZE; c++) {
-      // Collect non-null cells in this column from bottom to top
       const column: Cell[] = [];
       for (let r = BOARD_SIZE - 1; r >= 0; r--) {
         const i = idx(r, c);
@@ -425,7 +391,6 @@ export const useGameStore = create<GameState>((set, get) => {
         }
       }
 
-      // Fill column from bottom
       for (let r = BOARD_SIZE - 1; r >= 0; r--) {
         const i = idx(r, c);
         const colIdx = BOARD_SIZE - 1 - r;
@@ -440,7 +405,6 @@ export const useGameStore = create<GameState>((set, get) => {
             dropDistance: dropDist,
           };
         } else {
-          // Fill with new gem
           const newType = randGemType();
           const emptyCount = BOARD_SIZE - column.length;
           newBoard[i] = {
@@ -460,7 +424,6 @@ export const useGameStore = create<GameState>((set, get) => {
 
     set({ board: newBoard });
 
-    // After drop animation, clear flags and check for cascading matches
     setTimeout(() => {
       const clearedBoard = get().board.map(c => ({
         ...c,
@@ -470,13 +433,10 @@ export const useGameStore = create<GameState>((set, get) => {
       }));
       set({ board: clearedBoard });
 
-      // Check for cascade matches
       const hasMore = processMatches();
       if (!hasMore) {
-        // No more cascades - check for hint or win/lose
         const hint = get().findHint();
         if (hint === null) {
-          // No possible moves - shuffle the board
           shuffleBoard();
         } else {
           set({ phase: 'playing', hintCells: hint, hintTimer: 0 });
@@ -488,16 +448,13 @@ export const useGameStore = create<GameState>((set, get) => {
 
   function findHint(): number[] | null {
     const { board } = get();
-    // Try swapping each adjacent pair and check for matches
     for (let r = 0; r < BOARD_SIZE; r++) {
       for (let c = 0; c < BOARD_SIZE; c++) {
         const i = idx(r, c);
-        // Try swap right
         if (c < BOARD_SIZE - 1) {
           const j = idx(r, c + 1);
           if (swapAndCheck(board, i, j)) return [i, j];
         }
-        // Try swap down
         if (r < BOARD_SIZE - 1) {
           const j = idx(r + 1, c);
           if (swapAndCheck(board, i, j)) return [i, j];
@@ -509,7 +466,6 @@ export const useGameStore = create<GameState>((set, get) => {
 
   function swapAndCheck(board: Cell[], i: number, j: number): boolean {
     const testBoard = board.map(c => ({ ...c }));
-    // Swap types
     const tmpType = testBoard[i].type;
     const tmpSpecial = testBoard[i].special;
     testBoard[i].type = testBoard[j].type;
@@ -520,13 +476,12 @@ export const useGameStore = create<GameState>((set, get) => {
   }
 
   function shuffleBoard() {
-    // Shuffle all gem types on the board until valid moves exist
-    const { board } = get();
+    const { board, sfxEnabled } = get();
+    if (sfxEnabled) playShuffle();
     let attempts = 0;
     let newBoard = board.map(c => ({ ...c }));
 
     do {
-      // Fisher-Yates shuffle of gem types (only non-null)
       const types = newBoard.filter(c => c.type !== null).map(c => c.type!);
       for (let i = types.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -538,7 +493,6 @@ export const useGameStore = create<GameState>((set, get) => {
         return { ...c, type: types[typeIdx++] };
       });
 
-      // Remove any immediate matches by randomizing conflicting cells
       for (let pass = 0; pass < 3; pass++) {
         let changed = false;
         for (let i = 0; i < newBoard.length; i++) {
@@ -558,7 +512,6 @@ export const useGameStore = create<GameState>((set, get) => {
       }
 
       attempts++;
-      // Check if the shuffled board has valid moves
       const hasValidMove = checkBoardForMoves(newBoard);
       if (hasValidMove) break;
     } while (attempts < 20);
@@ -569,12 +522,10 @@ export const useGameStore = create<GameState>((set, get) => {
       shuffleNotification: true,
     });
 
-    // Clear shuffle notification after a delay
     setTimeout(() => {
       set({ shuffleNotification: false });
     }, 1500);
 
-    // Find hint for the new board
     const hint = get().findHint();
     set({ hintCells: hint });
   }
@@ -591,14 +542,15 @@ export const useGameStore = create<GameState>((set, get) => {
   }
 
   function checkWinLose() {
-    const { score, targetScore, movesLeft, level } = get();
+    const { score, targetScore, movesLeft, level, sfxEnabled } = get();
     if (score >= targetScore) {
-      // Win! Calculate stars
       const levelDef = LEVELS.find(l => l.id === level)!;
       const ratio = score / targetScore;
       let stars = 1;
       if (ratio >= 2) stars = 3;
       else if (ratio >= 1.5) stars = 2;
+
+      if (sfxEnabled) playLevelComplete();
 
       set(state => {
         const newLevelStars = { ...state.levelStars };
@@ -619,13 +571,13 @@ export const useGameStore = create<GameState>((set, get) => {
         };
       });
     } else if (movesLeft <= 0) {
+      if (sfxEnabled) playGameOver();
       set({ phase: 'gameOver' });
     }
   }
 
   // ─── Store ────────────────────────────────────────────────────
   return {
-    // Initial state
     board: [],
     phase: 'menu',
     level: 1,
@@ -645,11 +597,21 @@ export const useGameStore = create<GameState>((set, get) => {
     shuffleNotification: false,
     hintCells: null,
     hintTimer: 0,
+    currentSeason: 'spring',
+    characterMessage: null,
+    musicEnabled: true,
+    sfxEnabled: true,
 
     startLevel: (levelId: number) => {
       const levelDef = LEVELS.find(l => l.id === levelId);
       if (!levelDef) return;
+      const chapter = getChapterForLevel(levelId);
       const board = generateBoard();
+
+      if (get().musicEnabled) {
+        changeMusicSeason(chapter.season);
+      }
+
       set({
         board,
         phase: 'playing',
@@ -665,8 +627,10 @@ export const useGameStore = create<GameState>((set, get) => {
         lastMatchedIndices: [],
         hintCells: null,
         hintTimer: 0,
+        currentSeason: chapter.season,
+        characterMessage: null,
       });
-      // Find initial hint
+
       setTimeout(() => {
         const hint = get().findHint();
         set({ hintCells: hint });
@@ -674,7 +638,7 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     selectCell: (index: number) => {
-      const { phase, selectedCell, board, movesLeft } = get();
+      const { phase, selectedCell, board, movesLeft, sfxEnabled } = get();
       if (phase !== 'playing') return;
 
       const [row, col] = getRowCol(index);
@@ -682,6 +646,7 @@ export const useGameStore = create<GameState>((set, get) => {
       if (board[index].type === null) return;
 
       if (selectedCell === null) {
+        if (sfxEnabled) playClick();
         set({ selectedCell: index, hintCells: null });
         return;
       }
@@ -691,38 +656,53 @@ export const useGameStore = create<GameState>((set, get) => {
         return;
       }
 
-      // Check adjacency
       const [sRow, sCol] = getRowCol(selectedCell);
       const isAdjacent =
         (Math.abs(sRow - row) === 1 && sCol === col) ||
         (Math.abs(sCol - col) === 1 && sRow === row);
 
       if (!isAdjacent) {
-        // Select new cell instead
+        if (sfxEnabled) playClick();
         set({ selectedCell: index });
         return;
       }
 
       // Attempt swap
+      get().swapCells(selectedCell, index);
+    },
+
+    swapCells: (fromIndex: number, toIndex: number) => {
+      const { phase, board, movesLeft, sfxEnabled } = get();
+      if (phase !== 'playing') return;
+
+      const [fromRow, fromCol] = getRowCol(fromIndex);
+      const [toRow, toCol] = getRowCol(toIndex);
+
+      // Check adjacency
+      const isAdjacent =
+        (Math.abs(fromRow - toRow) === 1 && fromCol === toCol) ||
+        (Math.abs(fromCol - toCol) === 1 && fromRow === toRow);
+
+      if (!isAdjacent) return;
+      if (board[fromIndex].type === null || board[toIndex].type === null) return;
+
       const newBoard = board.map(c => ({ ...c }));
+      const tmpType = newBoard[fromIndex].type;
+      const tmpSpecial = newBoard[fromIndex].special;
+      newBoard[fromIndex].type = newBoard[toIndex].type;
+      newBoard[fromIndex].special = newBoard[toIndex].special;
+      newBoard[toIndex].type = tmpType;
+      newBoard[toIndex].special = tmpSpecial;
 
-      // Swap cells
-      const tmpType = newBoard[selectedCell].type;
-      const tmpSpecial = newBoard[selectedCell].special;
-      newBoard[selectedCell].type = newBoard[index].type;
-      newBoard[selectedCell].special = newBoard[index].special;
-      newBoard[index].type = tmpType;
-      newBoard[index].special = tmpSpecial;
-
-      // Check for matches
       const matches = findMatches(newBoard);
       if (matches.length === 0) {
-        // Invalid swap - swap back (visual feedback)
+        if (sfxEnabled) playInvalidSwap();
         set({ selectedCell: null });
         return;
       }
 
-      // Valid swap
+      if (sfxEnabled) playSwap();
+
       set({
         board: newBoard,
         selectedCell: null,
@@ -731,13 +711,13 @@ export const useGameStore = create<GameState>((set, get) => {
         hintCells: null,
       });
 
-      // Process matches
       setTimeout(() => {
         processMatches();
       }, 150);
     },
 
     resetGame: () => {
+      stopMusic();
       set({
         board: [],
         phase: 'menu',
@@ -753,15 +733,17 @@ export const useGameStore = create<GameState>((set, get) => {
         lastMatchedIndices: [],
         hintCells: null,
         hintTimer: 0,
+        characterMessage: null,
       });
     },
 
     goToMenu: () => {
-      set({ phase: 'levelSelect', selectedCell: null });
+      set({ phase: 'levelSelect', selectedCell: null, characterMessage: null });
     },
 
     goToTitle: () => {
-      set({ phase: 'menu', selectedCell: null });
+      stopMusic();
+      set({ phase: 'menu', selectedCell: null, characterMessage: null });
     },
 
     nextLevel: () => {
@@ -792,6 +774,25 @@ export const useGameStore = create<GameState>((set, get) => {
           }))
           .filter(p => p.life > 0),
       }));
+    },
+
+    setCharacterMessage: (msg: string | null) => {
+      set({ characterMessage: msg });
+    },
+
+    toggleMusic: () => {
+      const enabled = !get().musicEnabled;
+      if (!enabled) {
+        stopMusic();
+      } else {
+        const season = get().currentSeason;
+        startMusic(season);
+      }
+      set({ musicEnabled: enabled });
+    },
+
+    toggleSfx: () => {
+      set({ sfxEnabled: !get().sfxEnabled });
     },
 
     processMatches,

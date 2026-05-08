@@ -2,11 +2,139 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/game/match3/store';
-import { GEM_COLORS, BOARD_SIZE, SpecialType } from '@/game/match3/types';
+import { GEM_COLORS, BOARD_SIZE, SpecialType, Season, CHAPTERS, getChapterForLevel, getSeasonParticleType, WeatherParticle } from '@/game/match3/types';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const BASE_CELL_SIZE = 56;
 const GAP = 4;
+
+// ─── Season Background Component ──────────────────────────────────
+function SeasonBackground({ season }: { season: string }) {
+  const chapter = CHAPTERS.find(c => c.season === season) || CHAPTERS[0];
+  const [particles, setParticles] = useState<WeatherParticle[]>(() => {
+    const count = season === 'rainy' ? 60 : season === 'snow' ? 40 : season === 'neon' ? 30 : 25;
+    return Array.from({ length: count }, (_, i) => ({
+      id: i,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      speed: 0.3 + Math.random() * 1.5,
+      size: season === 'rainy' ? 1 + Math.random() * 2 : 2 + Math.random() * 6,
+      opacity: 0.2 + Math.random() * 0.6,
+      drift: (Math.random() - 0.5) * 0.5,
+      rotation: Math.random() * 360,
+      type: getSeasonParticleType(season as Season),
+    }));
+  });
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setParticles(prev => prev.map(p => {
+        let newY = p.y + p.speed;
+        let newX = p.x + p.drift;
+        let newRotation = p.rotation + (p.type === 'leaf' ? 2 : p.type === 'petal' ? 1.5 : 0);
+
+        if (newY > 105) { newY = -5; newX = Math.random() * 100; }
+        if (newX > 105) newX = -5;
+        if (newX < -5) newX = 105;
+
+        return { ...p, x: newX, y: newY, rotation: newRotation };
+      }));
+    }, 50);
+    return () => clearInterval(interval);
+  }, []);
+
+  const getParticleStyle = (p: WeatherParticle): React.CSSProperties => {
+    const base: React.CSSProperties = {
+      position: 'absolute',
+      left: `${p.x}%`,
+      top: `${p.y}%`,
+      opacity: p.opacity,
+      pointerEvents: 'none',
+      zIndex: 1,
+    };
+
+    switch (p.type) {
+      case 'rain':
+        return { ...base, width: 2, height: p.size * 6, background: `linear-gradient(180deg, transparent, ${chapter.colors.particle}88)`, borderRadius: 2, transform: `rotate(10deg)` };
+      case 'snow':
+        return { ...base, width: p.size, height: p.size, background: 'white', borderRadius: '50%', boxShadow: `0 0 ${p.size}px rgba(255,255,255,0.5)`, transform: `rotate(${p.rotation}deg)` };
+      case 'leaf':
+        return { ...base, fontSize: p.size * 2, transform: `rotate(${p.rotation}deg)`, color: chapter.colors.particle };
+      case 'petal':
+        return { ...base, width: p.size, height: p.size * 0.6, background: chapter.colors.particle, borderRadius: '50% 0 50% 50%', transform: `rotate(${p.rotation}deg)`, opacity: p.opacity * 0.7 };
+      case 'spark':
+        return { ...base, width: p.size * 0.5, height: p.size * 0.5, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 2}px ${chapter.colors.particle}` };
+      case 'star':
+        return { ...base, fontSize: p.size * 1.5, transform: `rotate(${p.rotation}deg)`, color: chapter.colors.particle };
+      case 'neon':
+        return { ...base, width: p.size, height: p.size, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 3}px ${chapter.colors.particle}, 0 0 ${p.size * 6}px ${chapter.colors.particle}44` };
+      case 'crystal':
+        return { ...base, width: p.size, height: p.size * 1.5, background: `${chapter.colors.particle}88`, borderRadius: 2, boxShadow: `0 0 ${p.size}px ${chapter.colors.particle}66`, transform: `rotate(${p.rotation}deg)` };
+      case 'magic':
+        return { ...base, width: p.size * 0.4, height: p.size * 0.4, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 2}px ${chapter.colors.particle}, 0 0 ${p.size * 4}px ${chapter.colors.particle}44` };
+      case 'cosmic':
+        return { ...base, width: p.size * 0.6, height: p.size * 0.6, background: chapter.colors.particle, borderRadius: '50%', boxShadow: `0 0 ${p.size * 3}px ${chapter.colors.particle}, 0 0 ${p.size * 5}px rgba(255,214,0,0.3)` };
+      default:
+        return base;
+    }
+  };
+
+  const getParticleContent = (p: WeatherParticle): string | null => {
+    if (p.type === 'leaf') return ['🍂', '🍁', '🍃'][Math.floor(p.id / 10) % 3];
+    if (p.type === 'star') return ['⭐', '✨', '💫'][Math.floor(p.id / 10) % 3];
+    return null;
+  };
+
+  // Season-specific gradient backgrounds - NEVER plain or single color
+  const getBackgroundStyle = (): React.CSSProperties => {
+    switch (season) {
+      case 'spring':
+        return { background: 'linear-gradient(135deg, #fce4ec 0%, #f8bbd0 25%, #c8e6c9 50%, #f48fb1 75%, #a5d6a7 100%)' };
+      case 'summer':
+        return { background: 'linear-gradient(135deg, #fff8e1 0%, #ffe082 25%, #ffcc80 50%, #ffab40 75%, #ff6f00 100%)' };
+      case 'rainy':
+        return { background: 'linear-gradient(135deg, #1a237e 0%, #283593 25%, #3949ab 50%, #5c6bc0 75%, #7986cb 100%)' };
+      case 'autumn':
+        return { background: 'linear-gradient(135deg, #fff3e0 0%, #ffab40 25%, #ff6e40 50%, #bf360c 75%, #ff8f00 100%)' };
+      case 'winter':
+        return { background: 'linear-gradient(135deg, #e8eaf6 0%, #c5cae9 25%, #9fa8da 50%, #7986cb 75%, #5c6bc0 100%)' };
+      case 'neon':
+        return { background: 'linear-gradient(135deg, #0a0020 0%, #1a0040 25%, #0d0d2b 50%, #120035 75%, #0a001a 100%)' };
+      case 'candy':
+        return { background: 'linear-gradient(135deg, #fce4ec 0%, #f48fb1 25%, #ad1457 50%, #f06292 75%, #ec407a 100%)' };
+      case 'crystal':
+        return { background: 'linear-gradient(135deg, #e0f7fa 0%, #00bcd4 25%, #0097a7 50%, #26c6da 75%, #006064 100%)' };
+      case 'mystic':
+        return { background: 'linear-gradient(135deg, #1a0033 0%, #4a148c 25%, #7b1fa2 50%, #6a1b9a 75%, #311b92 100%)' };
+      case 'cosmic':
+        return { background: 'linear-gradient(135deg, #000011 0%, #0a0a2e 25%, #1a1a4e 50%, #0d0d3b 75%, #000022 100%)' };
+      default:
+        return { background: 'linear-gradient(135deg, #fce4ec, #f3e5f5, #e8eaf6, #e0f7fa, #fff3e0)' };
+    }
+  };
+
+  return (
+    <div className="absolute inset-0 overflow-hidden" style={getBackgroundStyle()}>
+      {/* Ambient glow orbs */}
+      <div className="absolute top-[10%] left-[15%] w-40 h-40 rounded-full blur-3xl opacity-20"
+        style={{ background: chapter.colors.accent }} />
+      <div className="absolute bottom-[20%] right-[10%] w-48 h-48 rounded-full blur-3xl opacity-15"
+        style={{ background: chapter.colors.bg2 }} />
+      <div className="absolute top-[50%] left-[60%] w-32 h-32 rounded-full blur-2xl opacity-10"
+        style={{ background: chapter.colors.particle }} />
+
+      {/* Season particles */}
+      {particles.map(p => {
+        const content = getParticleContent(p);
+        return content ? (
+          <div key={p.id} style={getParticleStyle(p)}>{content}</div>
+        ) : (
+          <div key={p.id} style={getParticleStyle(p)} />
+        );
+      })}
+    </div>
+  );
+}
 
 // ─── Premium Candy Gem ────────────────────────────────────────────
 function Gem({
@@ -57,7 +185,6 @@ function Gem({
       whileHover={{ scale: 1.08, y: -1 }}
       whileTap={{ scale: 0.88 }}
     >
-      {/* Outer glow for selected/hint */}
       {isSelected && (
         <motion.div
           className="absolute -inset-1.5 rounded-2xl"
@@ -81,7 +208,6 @@ function Gem({
         />
       )}
 
-      {/* Main candy body */}
       <div
         className="absolute inset-0 rounded-2xl overflow-hidden"
         style={{
@@ -94,58 +220,29 @@ function Gem({
             : `2px solid rgba(255,255,255,0.5)`,
         }}
       >
-        {/* Top glass reflection */}
         <div
           className="absolute inset-x-[8%] top-[6%] h-[38%] rounded-full"
-          style={{
-            background: 'linear-gradient(180deg, rgba(255,255,255,0.65), rgba(255,255,255,0.1))',
-          }}
+          style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.65), rgba(255,255,255,0.1))' }}
         />
-
-        {/* Bottom depth shadow */}
         <div
           className="absolute inset-x-0 bottom-0 h-[25%]"
-          style={{
-            background: 'linear-gradient(0deg, rgba(0,0,0,0.12), transparent)',
-          }}
+          style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.12), transparent)' }}
         />
-
-        {/* Big emoji center */}
         <div
           className="absolute inset-0 flex items-center justify-center"
-          style={{
-            fontSize: cellSize * 0.52,
-            filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.2))',
-            lineHeight: 1,
-          }}
+          style={{ fontSize: cellSize * 0.52, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.2))', lineHeight: 1 }}
         >
           {candyEmoji}
         </div>
-
-        {/* Sparkle highlight dots */}
         <div
           className="absolute bg-white rounded-full"
-          style={{
-            width: cellSize * 0.1,
-            height: cellSize * 0.1,
-            top: cellSize * 0.1,
-            left: cellSize * 0.13,
-            opacity: 0.8,
-            boxShadow: '0 0 4px rgba(255,255,255,0.9)',
-          }}
+          style={{ width: cellSize * 0.1, height: cellSize * 0.1, top: cellSize * 0.1, left: cellSize * 0.13, opacity: 0.8, boxShadow: '0 0 4px rgba(255,255,255,0.9)' }}
         />
         <div
           className="absolute bg-white rounded-full"
-          style={{
-            width: cellSize * 0.06,
-            height: cellSize * 0.06,
-            top: cellSize * 0.2,
-            left: cellSize * 0.26,
-            opacity: 0.6,
-          }}
+          style={{ width: cellSize * 0.06, height: cellSize * 0.06, top: cellSize * 0.2, left: cellSize * 0.26, opacity: 0.6 }}
         />
 
-        {/* Special badge */}
         {special !== 'none' && (
           <div className="absolute inset-0 flex items-center justify-center z-10">
             <SpecialBadge special={special} cellSize={cellSize} />
@@ -231,7 +328,7 @@ function ScorePopup({ popup, cellSize }: { popup: { value: number; combo: number
         className={`inline-block font-black text-xl whitespace-nowrap px-4 py-1.5 rounded-2xl shadow-xl ${
           popup.combo >= 3 ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white' :
           popup.combo >= 2 ? 'bg-gradient-to-r from-pink-400 to-rose-500 text-white' :
-          'bg-white text-gray-700 shadow-lg'
+          'bg-white/90 backdrop-blur-sm text-gray-700 shadow-lg'
         }`}
       >
         +{popup.value}
@@ -273,7 +370,41 @@ function ParticleLayer({ cellSize }: { cellSize: number }) {
   );
 }
 
-// ─── Main GameBoard ───────────────────────────────────────────────
+// ─── Character Message Bubble ─────────────────────────────────────
+function CharacterBubble() {
+  const characterMessage = useGameStore(s => s.characterMessage);
+  const setCharacterMessage = useGameStore(s => s.setCharacterMessage);
+
+  useEffect(() => {
+    if (characterMessage) {
+      const timer = setTimeout(() => setCharacterMessage(null), 2500);
+      return () => clearTimeout(timer);
+    }
+  }, [characterMessage, setCharacterMessage]);
+
+  return (
+    <AnimatePresence>
+      {characterMessage && (
+        <motion.div
+          className="absolute -top-14 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+          initial={{ opacity: 0, y: 10, scale: 0.8 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.8 }}
+        >
+          <div className="relative bg-white/95 backdrop-blur-sm rounded-2xl px-4 py-2 shadow-xl border-2 border-pink-200">
+            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-white/95 border-b-2 border-r-2 border-pink-200 transform rotate-45" />
+            <div className="flex items-center gap-2">
+              <span className="text-xl">🧚</span>
+              <span className="text-sm font-bold text-pink-600 whitespace-nowrap">{characterMessage}</span>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ─── Main GameBoard with Swipe ────────────────────────────────────
 export default function GameBoard() {
   const board = useGameStore(s => s.board);
   const selectedCell = useGameStore(s => s.selectedCell);
@@ -281,11 +412,17 @@ export default function GameBoard() {
   const scorePopups = useGameStore(s => s.scorePopups);
   const screenShake = useGameStore(s => s.screenShake);
   const combo = useGameStore(s => s.combo);
+  const currentSeason = useGameStore(s => s.currentSeason);
+  const level = useGameStore(s => s.level);
   const selectCell = useGameStore(s => s.selectCell);
+  const swapCells = useGameStore(s => s.swapCells);
   const clearPopups = useGameStore(s => s.clearPopups);
   const shuffleNotification = useGameStore(s => s.shuffleNotification);
   const containerRef = useRef<HTMLDivElement>(null);
   const [cellSize, setCellSize] = useState(BASE_CELL_SIZE);
+
+  // Swipe state
+  const touchStartRef = useRef<{ x: number; y: number; index: number } | null>(null);
 
   useEffect(() => {
     function updateSize() {
@@ -316,24 +453,110 @@ export default function GameBoard() {
     selectCell(index);
   }, [selectCell]);
 
+  // ─── Swipe Handlers ────────────────────────────────────────────
+  const getCellIndexFromPos = useCallback((clientX: number, clientY: number): number | null => {
+    if (!containerRef.current) return null;
+    const rect = containerRef.current.getBoundingClientRect();
+    const gridEl = containerRef.current.querySelector('[data-grid]') as HTMLElement;
+    if (!gridEl) return null;
+    const gridRect = gridEl.getBoundingClientRect();
+
+    const x = clientX - gridRect.left;
+    const y = clientY - gridRect.top;
+
+    const col = Math.floor(x / (cellSize + GAP));
+    const row = Math.floor(y / (cellSize + GAP));
+
+    if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return null;
+    return row * BOARD_SIZE + col;
+  }, [cellSize]);
+
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    const index = getCellIndexFromPos(e.clientX, e.clientY);
+    if (index === null) return;
+    touchStartRef.current = { x: e.clientX, y: e.clientY, index };
+  }, [getCellIndexFromPos]);
+
+  const handlePointerUp = useCallback((e: React.PointerEvent) => {
+    if (!touchStartRef.current) return;
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const threshold = cellSize * 0.3;
+
+    if (dist < threshold) {
+      // Tap - use normal click logic
+      selectCell(start.index);
+      return;
+    }
+
+    // Swipe detected - determine direction
+    const [fromRow, fromCol] = [Math.floor(start.index / BOARD_SIZE), start.index % BOARD_SIZE];
+    let toIndex: number;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      // Horizontal swipe
+      if (dx > 0 && fromCol < BOARD_SIZE - 1) {
+        toIndex = fromRow * BOARD_SIZE + (fromCol + 1);
+      } else if (dx < 0 && fromCol > 0) {
+        toIndex = fromRow * BOARD_SIZE + (fromCol - 1);
+      } else return;
+    } else {
+      // Vertical swipe
+      if (dy > 0 && fromRow < BOARD_SIZE - 1) {
+        toIndex = (fromRow + 1) * BOARD_SIZE + fromCol;
+      } else if (dy < 0 && fromRow > 0) {
+        toIndex = (fromRow - 1) * BOARD_SIZE + fromCol;
+      } else return;
+    }
+
+    swapCells(start.index, toIndex);
+  }, [cellSize, selectCell, swapCells]);
+
+  const chapter = getChapterForLevel(level);
+
   if (board.length === 0) return null;
 
   return (
-    <div ref={containerRef} className="flex items-center justify-center w-full h-full p-2 sm:p-3">
+    <div ref={containerRef} className="flex items-center justify-center w-full h-full p-2 sm:p-3 relative">
+      {/* Season Background */}
+      <SeasonBackground season={currentSeason} />
+
       <motion.div
-        className="relative"
+        className="relative z-10"
         animate={screenShake ? { x: [0, -4, 4, -2, 2, 0] } : { x: 0 }}
         transition={{ duration: 0.3 }}
         style={{ width: gridSize, height: gridSize }}
+        data-grid="true"
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
       >
+        {/* Character bubble */}
+        <CharacterBubble />
+
         {/* Board frame */}
         <div
           className="absolute rounded-3xl"
           style={{
             inset: -6,
-            background: 'linear-gradient(145deg, #fce4ec, #f3e5f5, #e8eaf6)',
-            border: '4px solid rgba(236,72,153,0.25)',
-            boxShadow: '0 8px 40px rgba(236,72,153,0.12), 0 2px 8px rgba(0,0,0,0.04), inset 0 2px 0 rgba(255,255,255,0.6)',
+            background: currentSeason === 'neon'
+              ? 'linear-gradient(145deg, rgba(10,0,32,0.9), rgba(26,0,64,0.9), rgba(10,0,32,0.9))'
+              : currentSeason === 'cosmic'
+              ? 'linear-gradient(145deg, rgba(0,0,17,0.9), rgba(26,26,78,0.9), rgba(0,0,17,0.9))'
+              : currentSeason === 'mystic'
+              ? 'linear-gradient(145deg, rgba(26,0,51,0.85), rgba(74,20,140,0.85), rgba(26,0,51,0.85))'
+              : currentSeason === 'rainy'
+              ? 'linear-gradient(145deg, rgba(26,35,126,0.85), rgba(57,73,171,0.85), rgba(26,35,126,0.85))'
+              : currentSeason === 'winter'
+              ? 'linear-gradient(145deg, rgba(232,234,246,0.9), rgba(197,202,233,0.9), rgba(232,234,246,0.9))'
+              : 'linear-gradient(145deg, rgba(255,255,255,0.85), rgba(255,255,255,0.75), rgba(255,255,255,0.85))',
+            border: `4px solid ${chapter.colors.accent}44`,
+            boxShadow: currentSeason === 'neon' || currentSeason === 'cosmic' || currentSeason === 'mystic'
+              ? `0 0 30px ${chapter.colors.accent}33, 0 0 60px ${chapter.colors.accent}11`
+              : `0 8px 40px ${chapter.colors.accent}15, 0 2px 8px rgba(0,0,0,0.04), inset 0 2px 0 rgba(255,255,255,0.3)`,
           }}
         >
           {/* Grid cell slots */}
@@ -348,8 +571,8 @@ export default function GameBoard() {
                   width: cellSize - 4,
                   height: cellSize - 4,
                   background: (r + c) % 2 === 0
-                    ? 'rgba(236,72,153,0.07)'
-                    : 'rgba(168,85,247,0.05)',
+                    ? `${chapter.colors.accent}0a`
+                    : `${chapter.colors.accent}06`,
                   boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.04)',
                 }}
               />
@@ -410,7 +633,7 @@ export default function GameBoard() {
                   combo >= 3 ? 'bg-gradient-to-r from-orange-400 to-pink-500' :
                   'bg-gradient-to-r from-pink-400 to-purple-500'
                 }`}
-                style={{ boxShadow: '0 4px 20px rgba(236,72,153,0.35)' }}
+                style={{ boxShadow: `0 4px 20px ${chapter.colors.accent}55` }}
               >
                 {combo >= 5 ? '🔥 MEGA' : combo >= 4 ? '⚡ SUPER' : combo >= 3 ? '✨ GREAT' : '🍬 SWEET'} ×{combo}
               </div>
@@ -428,13 +651,17 @@ export default function GameBoard() {
               exit={{ opacity: 0 }}
             >
               <motion.div
-                className="px-8 py-4 rounded-3xl bg-white/95 shadow-2xl border-2 border-pink-300"
+                className="px-8 py-4 rounded-3xl backdrop-blur-md shadow-2xl"
+                style={{
+                  background: `${chapter.colors.bg1}dd`,
+                  border: `2px solid ${chapter.colors.accent}44`,
+                }}
                 initial={{ scale: 0.5, y: 10 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.5, y: -10 }}
               >
-                <p className="text-pink-600 font-black text-xl">🔀 Shuffling!</p>
-                <p className="text-pink-400 text-xs mt-1">No moves available</p>
+                <p className="font-black text-xl" style={{ color: chapter.colors.accent }}>🔀 Shuffling!</p>
+                <p className="text-xs mt-1 opacity-60">No moves available</p>
               </motion.div>
             </motion.div>
           )}

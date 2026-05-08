@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "GEMSTORM 🍬 — The Sweetest Match-3 Puzzle!",
-  description: "A deliciously fun match-3 candy puzzle game with sweet combos, special treats, and cascading chain reactions. Play 10 yummy levels!",
+  description: "A deliciously fun match-3 candy puzzle game with sweet combos, special treats, and cascading chain reactions. 100 levels across 10 seasons!",
   keywords: ["match 3", "puzzle", "candy", "candy crush", "sweet", "casual game", "gems"],
   icons: {
     icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍬</text></svg>",
